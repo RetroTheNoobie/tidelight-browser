@@ -67,6 +67,7 @@ public class BrowserActivity extends Activity {
     private ImageView backButton;
     private ImageView siteIcon;
     private TextView siteText;
+    private TextView siteWarning;
     private ImageView reloadButton;
     private TextView tabsButton;
     private FrameLayout panelHolder;
@@ -224,11 +225,16 @@ public class BrowserActivity extends Activity {
         pill.addView(siteIcon, place);
         siteText = ui.oneLine("", 15, ui.text);
         siteText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        pill.addView(siteText, Ui.rest(Ui.WRAP));
+        siteWarning = ui.oneLine("Not secure", 11, ui.warning);
+        siteWarning.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout site = ui.column();
+        site.addView(siteText);
+        site.addView(siteWarning);
+        pill.addView(site, Ui.rest(Ui.WRAP));
+        pill.setId(R.id.address);
         reloadButton = ui.button(R.drawable.ic_reload, "Reload", this::reloadOrStop);
         pill.addView(reloadButton, ui.dp(46), ui.dp(46));
         pill.setOnClickListener(v -> openAddress());
-        pill.setId(R.id.address);
         bar.addView(pill, Ui.rest(ui.dp(46)));
 
         tabsButton = ui.heading("1", 13);
@@ -292,11 +298,12 @@ public class BrowserActivity extends Activity {
                 : site[0].equals("secure") ? R.drawable.ic_lock : R.drawable.ic_globe);
         int tint = bad ? ui.warning : ui.quiet;
         siteIcon.setImageTintList(android.content.res.ColorStateList.valueOf(tint));
-        String shown = empty ? "Search or address" : site[1].isEmpty() ? tab.url : bad ? "Not secure · " + site[1] : site[1];
+        String shown = empty ? "Search or address" : site[1].isEmpty() ? tab.url : site[1];
         siteText.setText(shown);
-        siteText.setTextColor(empty ? ui.quiet : bad ? ui.warning : ui.text);
-        ((View) siteText.getParent()).setContentDescription(
-                empty ? "Search or address" : "Address: " + shown + (site[0].equals("secure") && !bad ? ", encrypted" : ""));
+        siteText.setTextColor(empty ? ui.quiet : ui.text);
+        siteWarning.setVisibility(bad ? View.VISIBLE : View.GONE);
+        findViewById(R.id.address).setContentDescription(
+                empty ? "Search or address" : "Address: " + shown + (bad ? ", not secure" : site[0].equals("secure") ? ", encrypted" : ""));
         reloadButton.setVisibility(empty ? View.GONE : View.VISIBLE);
         reloadButton.setImageResource(tab.loading ? R.drawable.ic_close : R.drawable.ic_reload);
         reloadButton.setContentDescription(tab.loading ? "Stop" : "Reload");

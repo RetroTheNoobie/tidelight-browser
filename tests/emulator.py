@@ -175,6 +175,12 @@ def menu(entry):
     tap(entry)
 
 
+def swipe_up():
+    width, height = map(int, re.findall(r'(\d+)x(\d+)', shell('wm size'))[-1])
+    shell('input swipe %d %d %d %d 300' % (width // 2, height * 3 // 4, width // 2, height // 4))
+    time.sleep(1)
+
+
 def back():
     shell('input keyevent BACK')
     time.sleep(0.8)
@@ -299,20 +305,33 @@ def main(apk):
     wait('Leave now')
 
     step('asks before a site learns the place or uses the camera')
-    # Websites get both only on a safe connection, so here the engine already refuses; the question itself needs https.
-    visit('/place', 'Ask place')
+    # Websites may only ask on a safe connection, and as such counts the device itself.
+    adb('reverse', 'tcp:8765', 'tcp:8765')
+    local = 'http://localhost:8765'
+    type_address(local + '/place')
     tap('Ask place')
-    time.sleep(2)
-    if find('know where you are', screen()):
-        shot('place')
-        tap("Don't allow")
+    wait('know where you are')
+    shot('place')
+    tap("Don't allow")
     tap('1 tab open')
     wait('Place refused')
     tap('Close')
-    visit('/camera', 'Ask camera')
+    type_address(local + '/camera')
     tap('Ask camera')
+    wait('use your camera')
+    tap("Don't allow")
     tap('1 tab open')
     wait('Camera refused')
+    tap('Close')
+    type_address(local + '/camera')
+    wait('Ask camera')
+    tap('Reload')
+    tap('Ask camera')
+    tap('Allow this time')
+    tap('While using the app' if api >= 29 else 'Allow')
+    time.sleep(4)
+    tap('1 tab open')
+    wait('Camera given')
     tap('Close')
 
     step('shows a film on the whole screen')
@@ -434,7 +453,7 @@ def main(apk):
     for _ in range(4):
         if find('About & licenses', screen()):
             break
-        shell('input swipe 500 1200 500 500')
+        swipe_up()
     tap('About & licenses')
     wait('unofficial, separate project')
     items = screen()

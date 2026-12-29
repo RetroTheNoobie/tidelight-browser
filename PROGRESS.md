@@ -1,8 +1,8 @@
-# Tidelight: 65% done
+# Tidelight: 75% done
 
-`██████████████████████████░░░░░░░░░░░░░░` **65%**
+`██████████████████████████████░░░░░░░░░░` **75%**
 
-**Now:** Running the full test on Android 14
+**Now:** 16 of 19 checks passed on Android 14; fixing small things and testing again
 
 - [x] Read Gunwale and plan the app
 - [x] Write the core in Rust (31 tests pass)
@@ -15,4 +15,4 @@
 - [ ] Publish version 0.1.0
 - [ ] Check the download link
 
-Updated 29 Dec 2026, 00:18 UTC, each time a step is finished. The percentage is an estimate.
+Updated 29 Dec 2026, 00:19 UTC, each time a step is finished. The percentage is an estimate.

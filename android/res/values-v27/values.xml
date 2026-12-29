@@ -7,4 +7,20 @@
         <item name="android:navigationBarColor">@color/light_back</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
+    <style name="Dark" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/dark_back</item>
+        <item name="android:colorAccent">#FFB45E</item>
+        <item name="android:statusBarColor">@color/dark_back</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">@color/dark_back</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+    <style name="Private" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/private_back</item>
+        <item name="android:colorAccent">#C4B0FF</item>
+        <item name="android:statusBarColor">@color/private_back</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">@color/private_back</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
 </resources>
