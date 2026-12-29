@@ -54,7 +54,7 @@ final class Pages {
         applySettings(web);
         applyDesktop(web, tab.desktop);
         if (App.isPrivate) s.setCacheMode(WebSettings.LOAD_NO_CACHE);
-        web.setBackgroundColor(browser.ui.back);
+        // No background of our own: pages that name no colours count on black text being readable.
         web.setWebViewClient(new Client(browser, tab));
         web.setWebChromeClient(new Chrome(browser, tab));
         web.setDownloadListener((url, agent, disposition, type, length) ->

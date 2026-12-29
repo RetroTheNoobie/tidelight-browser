@@ -156,6 +156,14 @@ def shot(name):
         f.write(adb('exec-out', 'screencap', '-p', raw=True))
 
 
+def light_pixel():
+    """Whether the middle of the screen is light. The raw picture has width, height and other numbers first."""
+    raw = adb('exec-out', 'screencap', raw=True)
+    width, height = int.from_bytes(raw[:4], 'little'), int.from_bytes(raw[4:8], 'little')
+    start = len(raw) - width * height * 4 + (height // 2 * width + width // 2) * 4
+    return min(raw[start:start + 3]) > 200
+
+
 def type_address(text):
     items = screen()
     tap_at(find('Address: ', items) or find('Search or address', items) or wait('Search or address'))
@@ -446,6 +454,7 @@ def main(apk):
     tap('Theme')
     tap('Dark')
     wait('High tide at noon')
+    assert light_pixel(), 'a page without colours of its own is dark, so its black text is unreadable'
     menu('Settings')
     shot('settings-dark')
 
@@ -476,21 +485,29 @@ def main(apk):
     shot('turned')
     shell('settings put system user_rotation 0')
     time.sleep(3)
+    # With many pages the emulator stops telling the texts inside them, so the title has to do.
+    def asked():
+        return sum(r[1] == '/two' for r in requests)
+
     for _ in range(4):
         menu('New tab')
-        visit('/two', 'The light is on')
+        before = asked()
+        type_address(SITE + '/two')
+        wait('Lighthouse page')
+        assert asked() > before
+    shot('dark-page')
     pid = alive()
-    type_address('chrome://crash')
-    time.sleep(1)
-    back()
-    for renderer in shell("ps -A | grep sandboxed_process | awk '{print $2}'").split():
+    renderers = shell("ps -A | grep sandboxed_process | awk '{print $2}'").split()
+    assert renderers, 'no page process was found'
+    for renderer in renderers:
         shell('kill -9 ' + renderer)
-    time.sleep(3)
+    wait('This page stopped')
     shot('page-ended')
     assert alive() == pid, 'the app ended with the page'
-    if find('Try again', screen()):
-        tap('Try again')
-    wait('The light is on')
+    before = asked()
+    tap('Try again')
+    wait('Lighthouse page')
+    assert asked() > before
     print('   memory:', shell('dumpsys meminfo %s | grep "TOTAL PSS"' % APP).strip())
 
 
