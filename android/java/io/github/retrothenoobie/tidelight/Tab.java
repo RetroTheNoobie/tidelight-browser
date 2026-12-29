@@ -1,0 +1,55 @@
+package io.github.retrothenoobie.tidelight;
+
+import android.os.Bundle;
+import android.webkit.WebView;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** A tab while the app runs. The core keeps the list; this holds the live page, if there is one. */
+final class Tab {
+    final long id;
+    final long parent;
+    /** Null while the tab sleeps or is empty. */
+    WebView web;
+    /** Where the page was when the tab fell asleep. */
+    Bundle nap;
+    /** Also read by the threads that load the parts of the page. */
+    volatile String url;
+    String title;
+    boolean desktop;
+    boolean loading;
+    int progress;
+    final AtomicInteger blocked = new AtomicInteger();
+    /** Title and text of what went wrong, or null. */
+    String[] failure;
+    String failedUrl;
+
+    Tab(Core.TabInfo info) {
+        id = info.id;
+        parent = info.parent;
+        url = info.url;
+        title = info.title;
+        desktop = info.desktop;
+    }
+
+    boolean isEmpty() {
+        return web == null && nap == null && url.isEmpty();
+    }
+
+    void sleep() {
+        if (web == null) return;
+        Bundle state = new Bundle();
+        nap = web.saveState(state) == null ? null : state;
+        destroy();
+    }
+
+    void destroy() {
+        if (web == null) return;
+        WebView old = web;
+        web = null;
+        loading = false;
+        old.stopLoading();
+        old.setWebChromeClient(null);
+        old.setDownloadListener(null);
+        old.destroy();
+    }
+}

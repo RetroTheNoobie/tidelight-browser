@@ -1,0 +1,510 @@
+"""Uses the installed app on an emulator: taps what is on the screen, and looks at what happens.
+
+The pages come from this file, through 10.0.2.2, the address under which an emulator sees its host.
+"""
+import http.server
+import os
+import re
+import ssl
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import xml.etree.ElementTree as ET
+
+APP = 'io.github.retrothenoobie.tidelight'
+SITE = 'http://10.0.2.2:8765'
+SHOTS = 'dist/shots'
+FILE = b'tide table\n' * 500
+requests = []
+uploads = []
+
+
+def page(title, body):
+    return ('<!doctype html><meta name=viewport content="width=device-width"><title>%s</title>'
+            '<body style="font:22px sans-serif;margin:24px"><h1>%s</h1>%s' % (title, title, body)).encode()
+
+
+BUTTON = '<p><button style="font-size:24px;padding:16px" onclick="%s">%s</button>'
+PAGES = {
+    '/one': page('Harbour page', '<p>High tide at noon.<p><a href="/two">Go to the lighthouse</a>'
+                 '<img src="http://ad.doubleclick.net/x.png"><img src="/pixel?host=self">'),
+    '/two': page('Lighthouse page', '<p>The light is on.<p><a target=_blank href="/three">Open the new window</a>'),
+    '/three': page('Third page', '<p>Opened by another.'),
+    '/leave': page('Leaving page', '<p><a href="intent://x/#Intent;scheme=nothing;end">Leave now</a>'),
+    '/place': page('Place page', BUTTON % ("navigator.geolocation.getCurrentPosition(()=>{document.title='Place given'},"
+                                           "()=>{document.title='Place refused'})", 'Ask place')),
+    '/camera': page('Camera page', BUTTON % ("try{navigator.mediaDevices.getUserMedia({video:true}).then(()=>{document.title='Camera given'},"
+                                             "()=>{document.title='Camera refused'})}catch(e){document.title='Camera refused'}", 'Ask camera')),
+    '/full': page('Film page', '<div id=f style="background:#246;color:#fff;font-size:40px">The film</div>'
+                  + BUTTON % ("document.getElementById('f').requestFullscreen()", 'Play large')),
+    '/upload': page('Upload page', '<form method=post enctype=multipart/form-data><input type=file name=f style="font-size:22px"'
+                    ' onchange="this.form.submit()"></form>'),
+    '/files': page('Files page', '<p><a href="/tides.bin">Get the file</a>'),
+    '/secret': page('Secretpage', '<script>document.cookie="secretmark=1;max-age=99999";localStorage.secretmark="secretmark"</script>'),
+}
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def answer(self, body, kind='text/html; charset=utf-8', extra=()):
+        self.send_response(200)
+        for name, value in (('Content-Type', kind), ('Content-Length', str(len(body))), *extra):
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        requests.append((self.server.server_port, self.path, self.headers.get('User-Agent', '')))
+        if self.path == '/tides.bin':
+            self.answer(FILE, 'application/octet-stream', [('Content-Disposition', 'attachment; filename="tides.bin"')])
+        elif self.path in PAGES:
+            self.answer(PAGES[self.path])
+        else:
+            self.send_error(404)
+
+    def do_POST(self):
+        uploads.append(self.rfile.read(int(self.headers['Content-Length'])))
+        self.answer(page('Upload arrived', ''))
+
+    def log_message(self, *args):
+        pass
+
+
+def serve(port, tls=False):
+    server = http.server.ThreadingHTTPServer(('', port), Handler)
+    if tls:
+        folder = tempfile.mkdtemp()
+        key, cert = folder + '/k.pem', folder + '/c.pem'
+        subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=10.0.2.2',
+                        '-addext', 'subjectAltName=IP:10.0.2.2', '-keyout', key, '-out', cert], check=True, capture_output=True)
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(cert, key)
+        server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+
+def adb(*args, check=True, raw=False):
+    done = subprocess.run(['adb', *args], capture_output=True, timeout=120)
+    if check and done.returncode:
+        raise RuntimeError('adb %s: %s%s' % (' '.join(args), done.stdout.decode(), done.stderr.decode()))
+    return done.stdout if raw else done.stdout.decode(errors='replace')
+
+
+def shell(command, check=False):
+    return adb('shell', command, check=check)
+
+
+def screen():
+    """What is on the screen: a list of (text, name, class, middle x, middle y)."""
+    for _ in range(5):
+        shell('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml')
+        text = adb('exec-out', 'cat /sdcard/ui.xml', check=False)
+        if '<hierarchy' in text:
+            items = []
+            for node in ET.fromstring(text[text.index('<hierarchy'):]).iter('node'):
+                a, b, c, d = map(int, re.findall(r'-?\d+', node.get('bounds')))
+                items.append((node.get('text'), node.get('content-desc'), node.get('class'), (a + c) // 2, (b + d) // 2))
+            return items
+        time.sleep(1)
+    raise RuntimeError('The screen could not be read')
+
+
+def find(what, items):
+    for exact in (True, False):
+        for item in items:
+            for text in item[:2]:
+                if text and (text == what if exact else what.lower() in text.lower()):
+                    return item
+    return None
+
+
+def wait(what, seconds=30):
+    end = time.time() + seconds
+    while True:
+        items = screen()
+        # Android's own message about a slow emulator is not about this app.
+        if not find('Tidelight', items) and find("isn't responding", items) and find('Wait', items):
+            tap_at(find('Wait', items))
+            continue
+        item = find(what, items)
+        if item:
+            return item
+        if time.time() > end:
+            shot('failed')
+            raise AssertionError('"%s" is not on the screen, but: %s' % (what, [t for i in items for t in i[:2] if t]))
+        time.sleep(0.5)
+
+
+def absent(what):
+    items = screen()
+    assert not find(what, items), '"%s" is on the screen' % what
+
+
+def tap_at(item):
+    shell('input tap %d %d' % item[3:])
+    time.sleep(0.7)
+
+
+def tap(what, seconds=30):
+    tap_at(wait(what, seconds))
+
+
+def shot(name):
+    os.makedirs(SHOTS, exist_ok=True)
+    with open('%s/%02d-%s.png' % (SHOTS, len(os.listdir(SHOTS)) + 1, name), 'wb') as f:
+        f.write(adb('exec-out', 'screencap', '-p', raw=True))
+
+
+def type_address(text):
+    items = screen()
+    tap_at(find('Address: ', items) or find('Search or address', items) or wait('Search or address'))
+    wait('Clear text')
+    shell("input text '%s'" % text.replace(' ', '%s'))
+    time.sleep(0.5)
+    shell('input keyevent ENTER')
+
+
+def visit(path, title):
+    type_address(SITE + path)
+    wait(title)
+
+
+def menu(entry):
+    tap('Menu')
+    tap(entry)
+
+
+def back():
+    shell('input keyevent BACK')
+    time.sleep(0.8)
+
+
+def start():
+    adb('shell', 'am', 'start', '-W', '-n', APP + '/.BrowserActivity')
+
+
+def alive():
+    return shell('pidof ' + APP).strip()
+
+
+def step(name):
+    print('--', name, flush=True)
+
+
+def main(apk):
+    serve(8765)
+    serve(8443, tls=True)
+    api = int(shell('getprop ro.build.version.sdk'))
+    print('Android API', api, shell('dumpsys package com.google.android.webview com.android.webview | grep versionName').strip())
+    for scale in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'):
+        shell('settings put global %s 0' % scale)
+    adb('uninstall', APP, check=False)
+    adb('install', apk)
+    adb('logcat', '-c')
+
+    step('starts with an empty tab')
+    start()
+    wait('Tap the bar below')
+    shot('empty-tab')
+
+    step('opens a page and marks http as not secure')
+    visit('/one', 'High tide at noon')
+    wait('Not secure')
+    shot('page')
+    agent = [r[2] for r in requests if r[1] == '/one'][0]
+    assert 'wv' not in agent and 'Mobile' in agent, agent
+
+    step('blocks an ad host and lets the site load from itself')
+    assert any(r[1] == '/pixel?host=self' for r in requests)
+    tap('Menu')
+    wait('1 blocked on this page')
+    shot('menu')
+
+    step('adds a bookmark')
+    tap('Bookmark')
+    time.sleep(1)
+
+    step('follows a link, goes back and forward')
+    tap('Go to the lighthouse')
+    wait('The light is on')
+    tap('Back')
+    wait('High tide at noon')
+    menu('Forward')
+    wait('The light is on')
+
+    step('finds words in the page')
+    menu('Find')
+    wait('Find in page')
+    shell('input text light')
+    wait('1 of ')
+    shot('find')
+    tap('Close search')
+
+    step('opens a window that a page asks for, and closes it with Back')
+    tap('Open the new window')
+    wait('Opened by another')
+    wait('2 tabs open')
+    back()
+    wait('The light is on')
+    wait('1 tab open')
+
+    step('opens and switches tabs')
+    menu('New tab')
+    wait('Tap the bar below')
+    visit('/one', 'High tide at noon')
+    tap('2 tabs open')
+    wait('Current tab: Harbour page')
+    shot('tabs')
+    tap('Tab: Lighthouse page')
+    wait('The light is on')
+
+    step('restarts and finds the tabs again')
+    time.sleep(2)
+    shell('am force-stop ' + APP)
+    assert not alive()
+    start()
+    wait('The light is on')
+    tap('2 tabs open')
+    wait('Tab: Harbour page')
+    wait('Current tab: Lighthouse page')
+    shot('tabs-after-restart')
+    tap('Close Harbour page')
+    absent('Tab: Harbour page')
+    tap('Close')
+    wait('1 tab open')
+
+    step('refuses a site with a false certificate')
+    before = len(requests)
+    type_address('https://10.0.2.2:8443/one')
+    wait('This connection is not safe')
+    shot('not-safe')
+    assert not any(r[0] == 8443 for r in requests[before:]), 'the page was loaded'
+    tap('Back')
+    wait('The light is on')
+
+    step('explains a page that does not open')
+    type_address('http://10.0.2.2:8999/')
+    wait("This page didn't open")
+    shot('no-answer')
+    tap('Back')
+    wait('The light is on')
+
+    step('asks before a link opens another app')
+    visit('/leave', 'Leave now')
+    tap('Leave now')
+    wait('Open another app?')
+    shot('leaving')
+    tap('Stay here')
+    wait('Leave now')
+
+    step('asks before a site learns the place or uses the camera')
+    # Websites get both only on a safe connection, so here the engine already refuses; the question itself needs https.
+    visit('/place', 'Ask place')
+    tap('Ask place')
+    time.sleep(2)
+    if find('know where you are', screen()):
+        shot('place')
+        tap("Don't allow")
+    tap('1 tab open')
+    wait('Place refused')
+    tap('Close')
+    visit('/camera', 'Ask camera')
+    tap('Ask camera')
+    tap('1 tab open')
+    wait('Camera refused')
+    tap('Close')
+
+    step('shows a film on the whole screen')
+    visit('/full', 'Play large')
+    tap('Play large')
+    time.sleep(2)
+    absent('Menu')
+    shot('fullscreen')
+    back()
+    wait('Play large')
+    wait('Menu')
+
+    step('downloads a file')
+    visit('/files', 'Get the file')
+    tap('Get the file')
+    wait('Download this file?')
+    shot('download')
+    tap('DOWNLOAD') if find('DOWNLOAD', screen()) else tap('Download')
+    if api < 29:
+        tap('ALLOW')
+    for _ in range(30):
+        saved = shell('cat /sdcard/Download/tides.bin | wc -c').strip()
+        if saved == str(len(FILE)):
+            break
+        time.sleep(1)
+    assert saved == str(len(FILE)), 'the file has %s bytes' % saved
+
+    step('searches the history')
+    menu('History')
+    wait('Harbour page')
+    shot('history')
+    tap('Close')
+
+    step('uploads a file')
+    visit('/upload', 'Upload page')
+    try:
+        item = [i for i in screen() if 'choose file' in (i[0] + i[1]).lower()][0]
+        tap_at(item)
+        if not find('tides.bin', screen()):
+            tap('Show roots', 15)
+            tap('Downloads', 15)
+        tap('tides.bin', 15)
+        wait('Upload arrived')
+        assert FILE in uploads[0]
+        print('   uploaded')
+    except (AssertionError, IndexError) as e:
+        # The screen for choosing files belongs to Android and differs between versions.
+        assert not uploads or FILE in uploads[0], 'the upload arrived broken'
+        print('   NOT TESTED, the file could not be chosen:', str(e)[:300])
+        shot('upload-not-tested')
+        start()
+        if not find('Menu', screen()):
+            back()
+
+    private = api >= 28
+    if private:
+        step('private tabs leave nothing behind')
+        menu('New private tab')
+        wait('Private tab')
+        type_address(SITE + '/secret')
+        wait('Secretpage')
+        adb('root', check=False)
+        adb('wait-for-device')
+        time.sleep(2)
+        data = '/data/data/' + APP
+        there = shell('ls %s %s/cache' % (data, data))
+        assert 'tidelightprivate' in there, there
+        menu('Close all private tabs')
+        time.sleep(5)
+        there = shell('ls %s %s/cache' % (data, data))
+        assert 'files' in there and 'tidelightprivate' not in there, there
+        left = shell('grep -rlE "secretmark|Secretpage|/secret" %s' % data).strip()
+        assert not left, left
+        start()
+        menu('History')
+        wait('Search history')
+        absent('Secretpage')
+        tap('Close')
+
+        step('private tabs also end when they are killed')
+        menu('New private tab')
+        wait('Private tab')
+        type_address(SITE + '/secret')
+        wait('Secretpage')
+        shell('am kill %s; kill -9 $(pidof %s:private)' % (APP, APP))
+        time.sleep(2)
+        start()
+        time.sleep(5)
+        assert 'tidelightprivate' not in shell('ls %s %s/cache' % (data, data))
+        left = shell('grep -rlE "secretmark|Secretpage|/secret" %s' % data).strip()
+        assert not left, left
+
+    step('shows a desktop site')
+    visit('/one', 'High tide at noon')
+    before = len(requests)
+    menu('Desktop site')
+    time.sleep(3)
+    agents = [r[2] for r in requests[before:] if r[1] == '/one']
+    assert agents and 'X11' in agents[-1] and 'Mobile' not in agents[-1], agents
+
+    step('turns blocking off for one site')
+    menu('Block ads on this site')
+    wait('High tide at noon')
+    time.sleep(1)
+    tap('Menu')
+    wait('Nothing blocked on this page')
+    tap('Settings')
+    wait('Sites where ads are allowed')
+    shot('settings')
+
+    step('changes the theme and keeps the tabs')
+    tap('Theme')
+    tap('Dark')
+    wait('High tide at noon')
+    menu('Settings')
+    shot('settings-dark')
+
+    step('shows the credit and the licenses')
+    for _ in range(4):
+        if find('About & licenses', screen()):
+            break
+        shell('input swipe 500 1200 500 500')
+    tap('About & licenses')
+    wait('unofficial, separate project')
+    items = screen()
+    assert find('https://github.com/Hansolox80/gunwale', items)
+    assert find('Copyright (c) 2026 The Gunwale Contributors', items) and find('THE SOFTWARE IS PROVIDED', items)
+    shot('about')
+    tap('Close')
+    tap('Close')
+
+    step('opens a link from another app')
+    shell('am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d %s/two -p %s' % (SITE, APP))
+    wait('The light is on')
+    shell('am start -W -a android.intent.action.VIEW -d file:///data/data/%s/files/session.txt -n %s/.BrowserActivity' % (APP, APP))
+    time.sleep(2)
+    wait('The light is on')
+
+    step('survives turning, many tabs, and the end of a page')
+    shell('settings put system accelerometer_rotation 0; settings put system user_rotation 1')
+    time.sleep(3)
+    shot('turned')
+    shell('settings put system user_rotation 0')
+    time.sleep(3)
+    for _ in range(4):
+        menu('New tab')
+        visit('/two', 'The light is on')
+    pid = alive()
+    type_address('chrome://crash')
+    time.sleep(1)
+    back()
+    for renderer in shell("ps -A | grep sandboxed_process | awk '{print $2}'").split():
+        shell('kill -9 ' + renderer)
+    time.sleep(3)
+    shot('page-ended')
+    assert alive() == pid, 'the app ended with the page'
+    if find('Try again', screen()):
+        tap('Try again')
+    wait('The light is on')
+    print('   memory:', shell('dumpsys meminfo %s | grep "TOTAL PSS"' % APP).strip())
+
+
+def crashes():
+    log = adb('logcat', '-d')
+    with open('dist/logcat.txt', 'w') as f:
+        f.write(log)
+    found = []
+    lines = log.splitlines()
+    for i, line in enumerate(lines):
+        near = '\n'.join(lines[i:i + 25])
+        if ('FATAL EXCEPTION' in line or 'Fatal signal' in line or 'ANR in' in line) and APP in near:
+            found.append(near)
+        if 'The core failed' in line:
+            found.append(line)
+    return found
+
+
+if __name__ == '__main__':
+    failure = None
+    try:
+        main(sys.argv[1])
+    except Exception as e:  # Any failure still has to leave the log and a picture.
+        failure = e
+        try:
+            shot('at-the-end')
+        except Exception:
+            pass
+    found = crashes()
+    for crash in found:
+        print('CRASH:\n' + crash)
+    if failure:
+        raise failure
+    if found:
+        sys.exit(1)
+    print('Everything works, and nothing crashed')

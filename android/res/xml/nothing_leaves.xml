@@ -1,0 +1,13 @@
+<!-- Nothing is copied to another phone. allowBackup="false" does not cover that since Android 12. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root"/>
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root"/>
+        <exclude domain="file"/>
+        <exclude domain="database"/>
+        <exclude domain="sharedpref"/>
+        <exclude domain="external"/>
+    </device-transfer>
+</data-extraction-rules>

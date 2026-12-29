@@ -1,0 +1,269 @@
+package io.github.retrothenoobie.tidelight;
+
+import android.app.Activity;
+import android.content.res.ColorStateList;
+import android.content.res.Configuration;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+
+/** Colours and the few kinds of views that Tidelight is made of. */
+final class Ui {
+    static final int FILL = ViewGroup.LayoutParams.MATCH_PARENT;
+    static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
+
+    final Activity activity;
+    final boolean dark;
+    final int back;
+    final int surface;
+    final int text;
+    final int quiet;
+    final int accent;
+    final int onAccent;
+    final int line;
+    final int warning;
+
+    Ui(Activity activity) {
+        this.activity = activity;
+        String theme = Core.get("theme", "system");
+        int night = activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        dark = App.isPrivate || theme.equals("dark") || (!theme.equals("light") && night == Configuration.UI_MODE_NIGHT_YES);
+        activity.setTheme(App.isPrivate ? R.style.Private : dark ? R.style.Dark : R.style.Light);
+        if (App.isPrivate) {
+            back = 0xFF15121F;
+            surface = 0xFF252036;
+            text = 0xFFEDE9F7;
+            quiet = 0xFFA9A1C2;
+            accent = 0xFFC4B0FF;
+            onAccent = 0xFF1E1633;
+            line = 0xFF342D4B;
+            warning = 0xFFFFA58F;
+        } else if (dark) {
+            back = 0xFF0C1719;
+            surface = 0xFF182729;
+            text = 0xFFE4EFEE;
+            quiet = 0xFF93A8A8;
+            accent = 0xFFFFB45E;
+            onAccent = 0xFF2B1800;
+            line = 0xFF253739;
+            warning = 0xFFFFA58F;
+        } else {
+            back = 0xFFEAF1F0;
+            surface = 0xFFFFFFFF;
+            text = 0xFF102A2D;
+            quiet = 0xFF506769;
+            accent = 0xFF0B6B70;
+            onAccent = 0xFFFFFFFF;
+            line = 0xFFCFDDDC;
+            warning = 0xFFA8321A;
+        }
+    }
+
+    int dp(float size) {
+        return Math.round(size * activity.getResources().getDisplayMetrics().density);
+    }
+
+    LinearLayout column() {
+        LinearLayout view = new LinearLayout(activity);
+        view.setOrientation(LinearLayout.VERTICAL);
+        return view;
+    }
+
+    LinearLayout bar() {
+        LinearLayout view = new LinearLayout(activity);
+        view.setGravity(Gravity.CENTER_VERTICAL);
+        return view;
+    }
+
+    static LinearLayout.LayoutParams wide(int height) {
+        return new LinearLayout.LayoutParams(FILL, height);
+    }
+
+    static LinearLayout.LayoutParams rest(int height) {
+        return new LinearLayout.LayoutParams(0, height, 1);
+    }
+
+    TextView text(CharSequence content, float size, int color) {
+        TextView view = new TextView(activity);
+        view.setText(content);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        return view;
+    }
+
+    TextView oneLine(CharSequence content, float size, int color) {
+        TextView view = text(content, size, color);
+        view.setSingleLine();
+        view.setEllipsize(TextUtils.TruncateAt.END);
+        return view;
+    }
+
+    TextView heading(CharSequence content, float size) {
+        TextView view = text(content, size, text);
+        view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        return view;
+    }
+
+    GradientDrawable shape(int color, float radius) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(radius));
+        return shape;
+    }
+
+    private ColorStateList touch() {
+        return ColorStateList.valueOf((accent & 0xFFFFFF) | 0x33000000);
+    }
+
+    /** A background that answers the finger. */
+    Drawable pressable(int color, float radius) {
+        return new RippleDrawable(touch(), shape(color, radius), shape(0xFFFFFFFF, radius));
+    }
+
+    ImageView image(int icon, int color) {
+        ImageView view = new ImageView(activity);
+        view.setImageResource(icon);
+        view.setImageTintList(ColorStateList.valueOf(color));
+        view.setScaleType(ImageView.ScaleType.CENTER);
+        return view;
+    }
+
+    ImageView button(int icon, String name, Runnable action) {
+        ImageView view = image(icon, text);
+        view.setContentDescription(name);
+        view.setBackground(new RippleDrawable(touch(), null, null));
+        view.setMinimumWidth(dp(48));
+        view.setMinimumHeight(dp(48));
+        view.setOnClickListener(v -> action.run());
+        return view;
+    }
+
+    TextView action(String name, Runnable action) {
+        TextView view = heading(name, 15);
+        view.setTextColor(onAccent);
+        view.setGravity(Gravity.CENTER);
+        view.setBackground(pressable(accent, 24));
+        view.setPadding(dp(24), 0, dp(24), 0);
+        view.setMinHeight(dp(48));
+        view.setOnClickListener(v -> action.run());
+        return view;
+    }
+
+    /** A line of a menu or list: icon (0 for none), title, and a quieter text (or null). */
+    LinearLayout row(int icon, CharSequence title, CharSequence note, Runnable action) {
+        LinearLayout row = bar();
+        row.setMinimumHeight(dp(52));
+        row.setPadding(dp(18), dp(7), dp(18), dp(7));
+        if (icon != 0) {
+            LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(dp(24), dp(24));
+            place.rightMargin = dp(16);
+            row.addView(image(icon, quiet), place);
+        }
+        LinearLayout texts = column();
+        texts.addView(oneLine(title, 16, text));
+        if (note != null) {
+            TextView view = text(note, 13, quiet);
+            view.setMaxLines(3);
+            view.setEllipsize(TextUtils.TruncateAt.END);
+            texts.addView(view);
+        }
+        row.addView(texts, rest(WRAP));
+        if (action != null) {
+            row.setBackground(new RippleDrawable(touch(), null, shape(0xFFFFFFFF, 0)));
+            row.setOnClickListener(v -> action.run());
+        }
+        return row;
+    }
+
+    interface Changed {
+        void to(boolean on);
+    }
+
+    LinearLayout toggle(int icon, CharSequence title, CharSequence note, boolean on, Changed changed) {
+        Switch box = new Switch(activity);
+        box.setChecked(on);
+        box.setClickable(false);
+        box.setFocusable(false);
+        box.setContentDescription(title);
+        LinearLayout row = row(icon, title, note, () -> {
+            box.toggle();
+            changed.to(box.isChecked());
+        });
+        row.addView(box);
+        return row;
+    }
+
+    TextView section(String name) {
+        TextView view = heading(name, 13);
+        view.setTextColor(accent);
+        view.setPadding(dp(18), dp(20), dp(18), dp(6));
+        return view;
+    }
+
+    EditText field(String hint) {
+        EditText field = new EditText(activity);
+        field.setSingleLine();
+        field.setHint(hint);
+        field.setTextSize(16);
+        field.setTextColor(text);
+        field.setHintTextColor(quiet);
+        field.setBackground(shape(surface, 24));
+        field.setPadding(dp(18), 0, dp(18), 0);
+        field.setSelectAllOnFocus(true);
+        return field;
+    }
+
+    ScrollView scroll(View content) {
+        ScrollView scroll = new ScrollView(activity);
+        scroll.setFillViewport(true);
+        scroll.addView(content);
+        return scroll;
+    }
+
+    /** A low light over the water: the picture of an empty tab. */
+    final class Horizon extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF light = new RectF();
+
+        Horizon() {
+            super(activity);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float middle = getWidth() / 2f;
+            float sea = getHeight() * 0.56f;
+            float radius = getHeight() * 0.34f;
+            paint.setStyle(Paint.Style.FILL);
+            for (int ring = 3; ring >= 0; ring--) {
+                float r = radius * (1 + ring * 0.22f);
+                paint.setColor((accent & 0xFFFFFF) | (ring == 0 ? 0xFF000000 : (0x30 - ring * 0x0C) << 24));
+                light.set(middle - r, sea - r, middle + r, sea + r);
+                canvas.drawArc(light, 180, 180, true, paint);
+            }
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(dp(2.5f));
+            float[] widths = {2.1f, 1.5f, 1.05f, 0.6f, 0.25f};
+            for (int i = 0; i < widths.length; i++) {
+                float y = sea + dp(9) + i * getHeight() * 0.075f;
+                paint.setColor(i == 0 ? quiet : (accent & 0xFFFFFF) | (0xD0 - i * 0x20) << 24);
+                canvas.drawLine(middle - radius * widths[i], y, middle + radius * widths[i], y, paint);
+            }
+        }
+    }
+}

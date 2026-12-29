@@ -1,0 +1,243 @@
+package io.github.retrothenoobie.tidelight;
+
+import android.util.Log;
+import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+/** The way to the Rust library. The numbers are the same as in core/src/lib.rs. */
+final class Core {
+    static {
+        System.loadLibrary("tidelight");
+    }
+
+    private Core() {}
+
+    private static native byte[] call(int op, byte[] args);
+
+    private static String[] ask(int op, String... args) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        for (String arg : args) {
+            byte[] text = (arg == null ? "" : arg).getBytes(StandardCharsets.UTF_8);
+            out.write(ByteBuffer.allocate(4).putInt(text.length).array(), 0, 4);
+            out.write(text, 0, text.length);
+        }
+        byte[] answer = call(op, out.toByteArray());
+        if (answer == null) {
+            Log.e("Tidelight", "The core failed at operation " + op);
+            return new String[0];
+        }
+        List<String> fields = new ArrayList<>();
+        ByteBuffer in = ByteBuffer.wrap(answer);
+        while (in.remaining() >= 4) {
+            byte[] text = new byte[in.getInt()];
+            in.get(text);
+            fields.add(new String(text, StandardCharsets.UTF_8));
+        }
+        return fields.toArray(new String[0]);
+    }
+
+    private static String one(int op, String... args) {
+        String[] answer = ask(op, args);
+        return answer.length == 0 ? "" : answer[0];
+    }
+
+    private static boolean yes(int op, String... args) {
+        return "1".equals(one(op, args));
+    }
+
+    private static long number(String text) {
+        try {
+            return Long.parseLong(text);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    private static String flag(boolean value) {
+        return value ? "1" : "0";
+    }
+
+    static void start(String dir, boolean isPrivate) {
+        ask(1, dir, flag(isPrivate));
+    }
+
+    /** Writes what changed. May take a moment. */
+    static boolean save() {
+        return yes(29);
+    }
+
+    static final class TabInfo {
+        long id;
+        String url;
+        String title;
+        long parent;
+        boolean desktop;
+    }
+
+    static List<TabInfo> tabs() {
+        String[] a = ask(2);
+        List<TabInfo> tabs = new ArrayList<>();
+        for (int i = 1; i + 4 < a.length; i += 5) {
+            TabInfo tab = new TabInfo();
+            tab.id = number(a[i]);
+            tab.url = a[i + 1];
+            tab.title = a[i + 2];
+            tab.parent = number(a[i + 3]);
+            tab.desktop = "1".equals(a[i + 4]);
+            tabs.add(tab);
+        }
+        return tabs;
+    }
+
+    static long activeTab() {
+        return number(one(2));
+    }
+
+    static long newTab(String url, long parent) {
+        return number(one(3, url, "" + parent));
+    }
+
+    /** Returns the tab that is active now, or 0 when none is left. */
+    static long closeTab(long id) {
+        return number(one(4, "" + id));
+    }
+
+    static void select(long id) {
+        ask(5, "" + id);
+    }
+
+    static void updateTab(long id, String url, String title) {
+        ask(6, "" + id, url, title);
+    }
+
+    static void setDesktop(long id, boolean desktop) {
+        ask(7, "" + id, flag(desktop));
+    }
+
+    static List<Long> toSleep(int keep, List<Long> live) {
+        String[] args = new String[live.size() + 1];
+        args[0] = "" + keep;
+        for (int i = 0; i < live.size(); i++) args[i + 1] = "" + live.get(i);
+        List<Long> ids = new ArrayList<>();
+        for (String id : ask(8, args)) ids.add(number(id));
+        return ids;
+    }
+
+    /** What typed text means: {kind, address}, with the kind web, external, refused or empty. */
+    static String[] resolve(String text) {
+        String[] answer = ask(9, text);
+        return answer.length == 2 ? answer : new String[] {"empty", ""};
+    }
+
+    /** What a link is: web, external or refused. */
+    static String classify(String url) {
+        return one(10, url);
+    }
+
+    /** {secure, insecure or none; host}. */
+    static String[] describe(String url) {
+        String[] answer = ask(11, url);
+        return answer.length == 2 ? answer : new String[] {"none", ""};
+    }
+
+    static boolean shouldBlock(String page, String request) {
+        return yes(12, page, request);
+    }
+
+    static void visit(String url, String title) {
+        ask(13, url, title);
+    }
+
+    /** Gives the last visit to a page its title. */
+    static void visitTitle(String url, String title) {
+        ask(31, url, title);
+    }
+
+    static final class Page {
+        final String url;
+        final String title;
+        final long at;
+        final boolean bookmark;
+
+        Page(String url, String title, long at, boolean bookmark) {
+            this.url = url;
+            this.title = title.isEmpty() ? url : title;
+            this.at = at;
+            this.bookmark = bookmark;
+        }
+    }
+
+    static List<Page> history(String query, int limit) {
+        String[] a = ask(14, query, "" + limit);
+        List<Page> pages = new ArrayList<>();
+        for (int i = 0; i + 2 < a.length; i += 3) pages.add(new Page(a[i], a[i + 1], number(a[i + 2]), false));
+        return pages;
+    }
+
+    static void clearHistory(long since) {
+        ask(15, "" + since);
+    }
+
+    static void forget(Page page) {
+        ask(16, page.url, "" + page.at);
+    }
+
+    static List<Page> bookmarks() {
+        String[] a = ask(17);
+        List<Page> pages = new ArrayList<>();
+        for (int i = 0; i + 1 < a.length; i += 2) pages.add(new Page(a[i], a[i + 1], 0, true));
+        return pages;
+    }
+
+    static void bookmark(String url, String title) {
+        ask(18, url, title);
+    }
+
+    static void removeBookmark(String url) {
+        ask(19, url);
+    }
+
+    static boolean isBookmarked(String url) {
+        return yes(21, url);
+    }
+
+    static List<Page> suggest(String text) {
+        String[] a = ask(22, text);
+        List<Page> pages = new ArrayList<>();
+        for (int i = 0; i + 2 < a.length; i += 3) pages.add(new Page(a[i + 1], a[i + 2], 0, "1".equals(a[i])));
+        return pages;
+    }
+
+    static String get(String key, String otherwise) {
+        String value = one(23, key);
+        return value.isEmpty() ? otherwise : value;
+    }
+
+    static void set(String key, String value) {
+        ask(24, key, value);
+    }
+
+    static boolean siteAllowed(String url) {
+        return yes(25, url);
+    }
+
+    static void setSiteAllowed(String url, boolean allowed) {
+        ask(26, url, flag(allowed));
+    }
+
+    static String[] allowedSites() {
+        return ask(27);
+    }
+
+    /** Identifier and name of each search engine, one after the other. */
+    static String[] engines() {
+        return ask(28);
+    }
+
+    static void reloadSettings() {
+        ask(30);
+    }
+}

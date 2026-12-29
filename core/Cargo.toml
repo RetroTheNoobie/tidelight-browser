@@ -1,0 +1,22 @@
+[package]
+name = "tidelight-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Tabs, addresses, blocking and storage for Tidelight Browser"
+
+[lib]
+name = "tidelight"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Only the types of Java's native interface. 0.3.0 has no dependencies of its own.
+jni-sys = "=0.3.0"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+strip = true
+# Panics unwind on purpose: the bridge catches them so that a bug here never takes the app down.
+panic = "unwind"

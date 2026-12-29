@@ -1,0 +1,336 @@
+package io.github.retrothenoobie.tidelight;
+
+import android.annotation.SuppressLint;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.net.http.SslError;
+import android.os.Build;
+import android.os.Message;
+import android.view.View;
+import android.webkit.GeolocationPermissions;
+import android.webkit.HttpAuthHandler;
+import android.webkit.JsPromptResult;
+import android.webkit.JsResult;
+import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ServiceWorkerClient;
+import android.webkit.ServiceWorkerController;
+import android.webkit.SslErrorHandler;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import java.io.ByteArrayInputStream;
+import java.util.Map;
+
+/** Makes the WebViews: their settings, and what they may ask of the browser. */
+final class Pages {
+    private static boolean workersReady;
+
+    private Pages() {}
+
+    @SuppressLint("SetJavaScriptEnabled")
+    static WebView make(BrowserActivity browser, Tab tab) {
+        watchWorkers();
+        WebView web = new WebView(browser);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setJavaScriptCanOpenWindowsAutomatically(false);
+        s.setSupportMultipleWindows(true);
+        s.setBuiltInZoomControls(true);
+        s.setDisplayZoomControls(false);
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+        applySettings(web);
+        applyDesktop(web, tab.desktop);
+        if (App.isPrivate) s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        web.setBackgroundColor(browser.ui.back);
+        web.setWebViewClient(new Client(browser, tab));
+        web.setWebChromeClient(new Chrome(browser, tab));
+        web.setDownloadListener((url, agent, disposition, type, length) ->
+                browser.downloads.offer(tab, url, agent, disposition, type, length));
+        web.setOnLongClickListener(v -> browser.longPress(tab));
+        return web;
+    }
+
+    static void applySettings(WebView web) {
+        try {
+            web.getSettings().setTextZoom(Integer.parseInt(Core.get("zoom", "100")));
+        } catch (NumberFormatException e) {
+            web.getSettings().setTextZoom(100);
+        }
+        if (Build.VERSION.SDK_INT >= 26) web.getSettings().setSafeBrowsingEnabled(!Core.get("safe", "1").equals("0"));
+    }
+
+    /**
+     * Says to websites what this is: the engine of Chrome, without the marks of an app that only
+     * shows a page inside itself, which make some websites refuse to work.
+     */
+    static void applyDesktop(WebView web, boolean desktop) {
+        String agent = WebSettings.getDefaultUserAgent(web.getContext()).replace("; wv)", ")").replace("Version/4.0 ", "");
+        if (desktop) agent = agent.replaceFirst("\\([^)]*\\)", "(X11; Linux x86_64)").replace(" Mobile ", " ");
+        web.getSettings().setUserAgentString(agent);
+    }
+
+    /** Requests of the workers that websites leave running don't pass through the page. */
+    private static void watchWorkers() {
+        if (workersReady) return;
+        workersReady = true;
+        ServiceWorkerController workers = ServiceWorkerController.getInstance();
+        workers.getServiceWorkerWebSettings().setAllowFileAccess(false);
+        workers.getServiceWorkerWebSettings().setAllowContentAccess(false);
+        workers.setServiceWorkerClient(new ServiceWorkerClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
+                String page = "";
+                for (Map.Entry<String, String> header : request.getRequestHeaders().entrySet()) {
+                    if (header.getKey().equalsIgnoreCase("Referer")) page = header.getValue();
+                }
+                return Core.shouldBlock(page, request.getUrl().toString()) ? nothing() : null;
+            }
+        });
+    }
+
+    private static WebResourceResponse nothing() {
+        WebResourceResponse answer = new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+        answer.setStatusCodeAndReasonPhrase(403, "Blocked by Tidelight");
+        return answer;
+    }
+
+    private static final class Client extends WebViewClient {
+        private final BrowserActivity browser;
+        private final Tab tab;
+        /** The page being opened, known before it has an answer. Used on other threads. */
+        private volatile String opening = "";
+
+        Client(BrowserActivity browser, Tab tab) {
+            this.browser = browser;
+            this.tab = tab;
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            String url = request.getUrl().toString();
+            if (request.isForMainFrame()) {
+                opening = url;
+                tab.blocked.set(0);
+                return null;
+            }
+            if (!Core.shouldBlock(tab.url, url)) return null;
+            tab.blocked.incrementAndGet();
+            return nothing();
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            String url = request.getUrl().toString();
+            String kind = Core.classify(url);
+            if (kind.equals("web")) {
+                if (request.isForMainFrame()) opening = url;
+                return false;
+            }
+            // A frame inside the page may only ask after a tap.
+            if (kind.equals("external") && (request.isForMainFrame() || request.hasGesture())) browser.askToLeave(tab, url);
+            return true;
+        }
+
+        @Override
+        public void onPageStarted(WebView view, String url, Bitmap icon) {
+            if (view != tab.web) return;
+            tab.url = url;
+            tab.loading = true;
+            browser.changed(tab);
+        }
+
+        @Override
+        public void onPageCommitVisible(WebView view, String url) {
+            if (view != tab.web || tab.failure == null || url.equals(tab.failedUrl)) return;
+            tab.failure = null;
+            browser.changed(tab);
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            if (view != tab.web) return;
+            tab.loading = false;
+            browser.changed(tab);
+        }
+
+        /** Also called when a page changes its address without loading another. */
+        @Override
+        public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+            if (view != tab.web || tab.failure != null) return;
+            tab.url = url;
+            if (!isReload) Core.visit(url, "");
+            browser.changed(tab);
+        }
+
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+            if (view != tab.web || !request.isForMainFrame()) return;
+            String text;
+            switch (error.getErrorCode()) {
+                case ERROR_HOST_LOOKUP:
+                    text = "The site was not found. Check the address for typing mistakes, and check that you are connected to the internet.";
+                    break;
+                case ERROR_CONNECT:
+                case ERROR_IO:
+                case ERROR_TIMEOUT:
+                    text = "The site did not answer. It may be down, or your internet connection may be weak.";
+                    break;
+                case ERROR_FAILED_SSL_HANDSHAKE:
+                    fail(request.getUrl().toString(), NOT_SAFE, NOT_SAFE_TEXT);
+                    return;
+                case ERROR_REDIRECT_LOOP:
+                    text = "The site keeps sending you around in circles. Deleting cookies in Settings may help.";
+                    break;
+                case ERROR_UNSAFE_RESOURCE:
+                    fail(request.getUrl().toString(), "Dangerous site", "This site is known for tricks or harmful files, so it was not opened.");
+                    return;
+                default:
+                    text = "Something went wrong on the way (" + error.getDescription() + ").";
+            }
+            fail(request.getUrl().toString(), "This page didn't open", text);
+        }
+
+        private static final String NOT_SAFE = "This connection is not safe";
+        private static final String NOT_SAFE_TEXT = "The site could not prove who it is, so someone else may be listening or pretending to be it. "
+                + "Tidelight did not open the page. Also check that the date and time of your phone are right.";
+
+        /** Never goes on. Parts of a page are left out, and a whole page is replaced by an explanation. */
+        @Override
+        public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+            handler.cancel();
+            if (view != tab.web) return;
+            // Without the scheme, because the engine itself may have changed http to https.
+            if (afterScheme(error.getUrl()).equals(afterScheme(opening))) fail(error.getUrl(), NOT_SAFE, NOT_SAFE_TEXT);
+        }
+
+        private String afterScheme(String url) {
+            return url.substring(url.indexOf(':') + 1);
+        }
+
+        private void fail(String url, String title, String text) {
+            tab.failure = new String[] {title, text};
+            tab.failedUrl = url;
+            tab.url = url;
+            tab.title = "";
+            tab.loading = false;
+            browser.changed(tab);
+        }
+
+        @Override
+        public void onReceivedHttpAuthRequest(WebView view, HttpAuthHandler handler, String host, String realm) {
+            browser.askForPassword(tab, handler, host);
+        }
+
+        /** The engine of the page ended: it crashed, or Android needed the memory. The app goes on. */
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            if (view == tab.web) browser.pageDied(tab, Build.VERSION.SDK_INT >= 26 && detail.didCrash());
+            return true;
+        }
+    }
+
+    private static final class Chrome extends WebChromeClient {
+        private final BrowserActivity browser;
+        private final Tab tab;
+
+        Chrome(BrowserActivity browser, Tab tab) {
+            this.browser = browser;
+            this.tab = tab;
+        }
+
+        @Override
+        public void onProgressChanged(WebView view, int progress) {
+            if (view != tab.web) return;
+            tab.progress = progress;
+            browser.showProgress(tab);
+        }
+
+        @Override
+        public void onReceivedTitle(WebView view, String title) {
+            if (view != tab.web || tab.failure != null || title == null) return;
+            tab.title = title;
+            // Before the page has said its name the title is its address.
+            if (!tab.url.endsWith(title)) Core.visitTitle(tab.url, title);
+            browser.changed(tab);
+        }
+
+        @Override
+        public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message result) {
+            if (!isUserGesture || !browser.isCurrent(tab)) return false;
+            browser.openWindow(tab, result);
+            return true;
+        }
+
+        @Override
+        public void onCloseWindow(WebView window) {
+            if (window == tab.web && tab.parent != 0) browser.close(tab.id);
+        }
+
+        @Override
+        public void onShowCustomView(View view, CustomViewCallback callback) {
+            if (browser.isCurrent(tab)) browser.enterFullscreen(view, callback);
+            else callback.onCustomViewHidden();
+        }
+
+        @Override
+        public void onHideCustomView() {
+            browser.leaveFullscreen();
+        }
+
+        @Override
+        public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> chosen, FileChooserParams params) {
+            return browser.chooseFiles(chosen, params);
+        }
+
+        @Override
+        public void onPermissionRequest(PermissionRequest request) {
+            browser.permissions.ask(tab, request);
+        }
+
+        @Override
+        public void onPermissionRequestCanceled(PermissionRequest request) {
+            browser.permissions.withdrawn(request);
+        }
+
+        @Override
+        public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+            browser.permissions.askPlace(tab, origin, callback);
+        }
+
+        // Messages of a page appear only while the page does.
+
+        @Override
+        public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+            return hush(result);
+        }
+
+        @Override
+        public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+            return hush(result);
+        }
+
+        @Override
+        public boolean onJsPrompt(WebView view, String url, String message, String value, JsPromptResult result) {
+            return hush(result);
+        }
+
+        private boolean hush(JsResult result) {
+            if (browser.isCurrent(tab)) return false;
+            result.cancel();
+            return true;
+        }
+    }
+}

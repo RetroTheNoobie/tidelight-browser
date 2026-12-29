@@ -1,6 +1,7 @@
 /dist/
-/target/
+target/
 build/
 .gradle/
 *.jks
 *.keystore
+__pycache__/

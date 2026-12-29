@@ -1,0 +1,4 @@
+<resources>
+    <item name="address" type="id"/>
+    <item name="tabs" type="id"/>
+</resources>

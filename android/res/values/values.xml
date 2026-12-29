@@ -1,0 +1,29 @@
+<resources>
+    <string name="app_name">Tidelight</string>
+    <string name="private_name">Tidelight private tabs</string>
+    <color name="icon_back">#0F4147</color>
+    <color name="light_back">#EAF1F0</color>
+    <color name="dark_back">#0C1719</color>
+    <color name="private_back">#15121F</color>
+
+    <style name="Light" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/light_back</item>
+        <item name="android:colorAccent">#0B6B70</item>
+        <item name="android:statusBarColor">@color/light_back</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="Dark" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/dark_back</item>
+        <item name="android:colorAccent">#FFB45E</item>
+        <item name="android:statusBarColor">@color/dark_back</item>
+        <item name="android:navigationBarColor">@color/dark_back</item>
+    </style>
+    <style name="Private" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/private_back</item>
+        <item name="android:colorAccent">#C4B0FF</item>
+        <item name="android:statusBarColor">@color/private_back</item>
+        <item name="android:navigationBarColor">@color/private_back</item>
+    </style>
+    <!-- Until the app has read its settings. -->
+    <style name="Start" parent="Light"/>
+</resources>
