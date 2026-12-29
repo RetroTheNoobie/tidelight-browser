@@ -472,6 +472,16 @@ def main(apk):
     tap('Close')
     tap('Close')
 
+    step('opens a real website and a search over https')
+    type_address('example.com')
+    wait('Address: example.com, encrypted')
+    wait('Example Domain')
+    shot('https')
+    type_address('tide times')
+    wait('Address: duckduckgo.com, encrypted')
+    time.sleep(4)
+    shot('search')
+
     step('opens a link from another app')
     shell('am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d %s/two -p %s' % (SITE, APP))
     wait('The light is on')
