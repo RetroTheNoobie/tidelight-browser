@@ -137,8 +137,8 @@ final class Panels {
                 for (Core.Page each : pages) {
                     found.addView(ui.row(each.bookmark ? R.drawable.ic_star : R.drawable.ic_clock, each.title, each.url, () -> browser.load(each.url)));
                 }
-                scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
-                field.requestFocus();
+                // Not fullScroll, which takes the focus away from the field.
+                scroll.post(() -> scroll.scrollTo(0, found.getHeight()));
             }
         });
         LinearLayout bar = ui.bar();
