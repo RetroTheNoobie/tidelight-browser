@@ -1,0 +1,63 @@
+name: iOS
+on: { push: { branches: [ios] }, workflow_dispatch: {} }
+permissions: { contents: read }
+concurrency: { group: ios, cancel-in-progress: true }
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start a simulator
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(x['udid'] for r in json.load(sys.stdin)['devices'].items() if 'iOS' in r[0] for x in r[1] if x['name'].startswith('iPhone')))")
+          echo "ID=$ID" >> "$GITHUB_ENV"; xcrun simctl boot "$ID"; rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+      - run: sh ios/build.sh && sh ios/build.sh test
+      - uses: actions/upload-artifact@v4
+        with: { name: Tidelight-ipa, path: ios/out/Tidelight.ipa }
+      - name: Use it like a person
+        run: |
+          xcrun simctl bootstatus "$ID" >/dev/null; xcrun simctl install "$ID" ios/out/sim/Tidelight.app; S=ios/out/shots; mkdir -p $S
+          for part in first second; do
+            (xcrun simctl launch --console --terminate-running-process "$ID" io.github.retrothenoobie.tidelight $part > $S/$part.txt 2>&1 || true) &
+            for i in $(seq 1 300); do
+              for n in $(sed -n 's/^STEP shot //p' $S/$part.txt | tr -d '\r'); do [ -f $S/$n.png ] || xcrun simctl io "$ID" screenshot $S/$n.png >/dev/null 2>&1; done
+              grep -q "^STEP end" $S/$part.txt && break; sleep 1
+            done
+          done
+          grep STEP $S/first.txt $S/second.txt | grep -v "STEP shot" | sed 's/.*STEP/STEP/'
+          [ "$(grep -h -c "^STEP end" $S/first.txt $S/second.txt | paste -sd+ - | bc)" = 2 ] && ! grep -q "^STEP .* BAD" $S/*.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: ios/out/shots, if-no-files-found: ignore }
+  # Is one file for Android and iOS possible? The Android half is tried on an emulator, the iOS half is compared with the IPA.
+  both:
+    needs: ios
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: Tidelight-ipa, path: dist }
+      - name: Make and sign it
+        env: { KEY: '${{ secrets.SIGNING_KEY }}', PASS: '${{ secrets.SIGNING_PASS }}', GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download v0.1.0 -p tidelight-browser.apk -D dist
+          sh ios/both.sh dist/tidelight-browser.apk dist/Tidelight.ipa dist/plain.zip
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$BT/zipalign" -f -P 16 4 dist/plain.zip dist/aligned.zip
+          echo "$KEY" | base64 -d > "$RUNNER_TEMP/k.jks"
+          "$BT/apksigner" sign --v4-signing-enabled false --ks "$RUNNER_TEMP/k.jks" --ks-pass env:PASS --out dist/Tidelight-both.apk dist/aligned.zip; rm "$RUNNER_TEMP/k.jks"
+          "$BT/apksigner" verify -v --print-certs dist/Tidelight-both.apk | grep -E 'Verif|SHA-256 digest' | head -5
+          "$BT/apksigner" verify --print-certs dist/tidelight-browser.apk | grep 'SHA-256 digest' | head -1
+          cp dist/Tidelight-both.apk dist/Tidelight-both.ipa; mkdir a b; unzip -q dist/Tidelight-both.ipa -d a; unzip -q dist/Tidelight.ipa -d b
+          diff -r a/Payload b/Payload && echo "STEP iOS half is the same as the IPA"; ls -l a/Payload/Tidelight.app/Tidelight dist
+      - uses: actions/upload-artifact@v4
+        with: { name: both, path: dist/Tidelight-both.apk }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Install it on Android and use it
+        uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, arch: x86_64, target: google_apis, script: bash scripts/emulator-test.sh dist/Tidelight-both.apk }

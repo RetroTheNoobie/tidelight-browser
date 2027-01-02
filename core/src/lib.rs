@@ -163,6 +163,31 @@ pub unsafe extern "system" fn Java_io_github_retrothenoobie_tidelight_Core_call(
     array
 }
 
+/// The same for the iPhone shell (`ios/Core.h`). The answer belongs to the caller, who gives it back
+/// with `tidelight_free`; null if something went wrong here.
+///
+/// # Safety
+/// `args` holds `length` bytes, or is null when `length` is 0. `size` can be written to.
+#[cfg(any(target_vendor = "apple", test))]
+#[no_mangle]
+pub unsafe extern "C" fn tidelight_call(op: i32, args: *const u8, length: usize, size: *mut usize) -> *mut u8 {
+    let bytes = if args.is_null() { &[][..] } else { std::slice::from_raw_parts(args, length) };
+    let answer = catch_unwind(|| wire::decode(bytes).map(|args| wire::encode(&run(op, &args))));
+    let Ok(Some(answer)) = answer else { return std::ptr::null_mut() };
+    *size = answer.len();
+    Box::into_raw(answer.into_boxed_slice()).cast::<u8>()
+}
+
+/// # Safety
+/// Only for an answer of `tidelight_call` with its size, and only once.
+#[cfg(any(target_vendor = "apple", test))]
+#[no_mangle]
+pub unsafe extern "C" fn tidelight_free(answer: *mut u8, size: usize) {
+    if !answer.is_null() {
+        drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(answer, size)));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -185,5 +210,18 @@ mod tests {
         assert!(dir.join("session.txt").exists());
         assert!(ask(99, &[]).is_empty() && ask(4, &[]).len() == 1);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_iphone_bridge_answers() {
+        let args = wire::encode(&["https://Example.com/a"]);
+        let mut size = 0;
+        unsafe {
+            // Describing an address needs an open browser; before that the list is empty, not null.
+            let answer = tidelight_call(11, args.as_ptr(), args.len(), &mut size);
+            assert!(!answer.is_null());
+            tidelight_free(answer, size);
+            assert!(tidelight_call(11, args.as_ptr(), 3, &mut size).is_null());
+        }
     }
 }
