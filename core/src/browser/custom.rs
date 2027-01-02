@@ -42,7 +42,8 @@ use Check::*;
 const SWITCH: Check = One(&["0", "1"]);
 const PART: Check = One(&["", "0", "1"]);
 
-const KEYS: [(&str, Check); 39] = [
+const KEYS: [(&str, Check); 40] = [
+    ("language", One(&["", "en", "de", "es"])),
     ("engine", Engine),
     ("complete", SWITCH),
     ("zoom", Between(50, 300)),

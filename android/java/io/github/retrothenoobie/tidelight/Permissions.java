@@ -1,5 +1,7 @@
 package io.github.retrothenoobie.tidelight;
 
+import static io.github.retrothenoobie.tidelight.Words.t;
+
 import android.Manifest;
 import android.app.AlertDialog;
 import android.content.pm.PackageManager;
@@ -32,11 +34,11 @@ final class Permissions {
         for (String resource : request.getResources()) {
             if (resource.equals(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) {
                 wanted.add(resource);
-                names.add("camera");
+                names.add(t("camera"));
                 android.add(Manifest.permission.CAMERA);
             } else if (resource.equals(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
                 wanted.add(resource);
-                names.add("microphone");
+                names.add(t("microphone"));
                 android.add(Manifest.permission.RECORD_AUDIO);
             }
         }
@@ -45,7 +47,7 @@ final class Permissions {
             return;
         }
         asking = request;
-        prompt(host(request.getOrigin().toString()), "use your " + String.join(" and ", names), android, yes -> {
+        prompt(host(request.getOrigin().toString()), t("use your") + " " + String.join(" " + t("and") + " ", names), android, yes -> {
             if (asking != request) return;
             asking = null;
             if (yes) request.grant(wanted.toArray(new String[0]));
@@ -67,7 +69,7 @@ final class Permissions {
         List<String> android = new ArrayList<>();
         android.add(Manifest.permission.ACCESS_COARSE_LOCATION);
         android.add(Manifest.permission.ACCESS_FINE_LOCATION);
-        prompt(host(origin), "know where you are", android, yes -> callback.invoke(origin, yes, false));
+        prompt(host(origin), t("know where you are"), android, yes -> callback.invoke(origin, yes, false));
     }
 
     private static String host(String origin) {
@@ -79,9 +81,9 @@ final class Permissions {
         boolean[] allowed = {false};
         dialog = new AlertDialog.Builder(browser)
                 .setTitle(host)
-                .setMessage("This site wants to " + what + ".")
-                .setPositiveButton("Allow this time", (d, which) -> allowed[0] = true)
-                .setNegativeButton("Don't allow", null)
+                .setMessage(t("This site wants to") + " " + what + ".")
+                .setPositiveButton(t("Allow this time"), (d, which) -> allowed[0] = true)
+                .setNegativeButton(t("Don't allow"), null)
                 .setOnDismissListener(d -> {
                     dialog = null;
                     if (allowed[0]) askAndroid(android, answer);

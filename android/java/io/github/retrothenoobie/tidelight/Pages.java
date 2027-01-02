@@ -1,5 +1,7 @@
 package io.github.retrothenoobie.tidelight;
 
+import static io.github.retrothenoobie.tidelight.Words.t;
+
 import android.annotation.SuppressLint;
 import android.graphics.Bitmap;
 import android.net.Uri;
@@ -287,31 +289,34 @@ final class Pages {
             String text;
             switch (error.getErrorCode()) {
                 case ERROR_HOST_LOOKUP:
-                    text = "The site was not found. Check the address for typing mistakes, and check that you are connected to the internet.";
+                    text = t("The site was not found. Check the address for typing mistakes, and check that you are connected to the internet.");
                     break;
                 case ERROR_CONNECT:
                 case ERROR_IO:
                 case ERROR_TIMEOUT:
-                    text = "The site did not answer. It may be down, or your internet connection may be weak.";
+                    text = t("The site did not answer. It may be down, or your internet connection may be weak.");
                     break;
                 case ERROR_FAILED_SSL_HANDSHAKE:
-                    fail(request.getUrl().toString(), NOT_SAFE, NOT_SAFE_TEXT);
+                    notSafe(request.getUrl().toString());
                     return;
                 case ERROR_REDIRECT_LOOP:
-                    text = "The site keeps sending you around in circles. Deleting cookies in Settings may help.";
+                    text = t("The site keeps sending you around in circles. Deleting cookies in Settings may help.");
                     break;
                 case ERROR_UNSAFE_RESOURCE:
-                    fail(request.getUrl().toString(), "Dangerous site", "This site is known for tricks or harmful files, so it was not opened.");
+                    fail(request.getUrl().toString(), t("Dangerous site"), t("This site is known for tricks or harmful files, so it was not opened."));
                     return;
                 default:
-                    text = "Something went wrong on the way (" + error.getDescription() + ").";
+                    text = t("Something went wrong on the way") + " (" + error.getDescription() + ").";
             }
-            fail(request.getUrl().toString(), "This page didn't open", text);
+            fail(request.getUrl().toString(), t("This page didn't open"), text);
         }
 
-        private static final String NOT_SAFE = "This connection is not safe";
-        private static final String NOT_SAFE_TEXT = "The site could not prove who it is, so someone else may be listening or pretending to be it. "
-                + "Tidelight did not open the page. Also check that the date and time of your phone are right.";
+        private void notSafe(String url) {
+            fail(url, t("This connection is not safe"), t("The site could not prove who it is, so someone else may be listening or pretending to be it. "
+                    + "Tidelight did not open the page. Also check that the date and time of your phone are right."));
+            if (tab.failure != null && url.equals(tab.failedUrl)) tab.unsafe = true;
+            browser.changed(tab);
+        }
 
         /** Never goes on. Parts of a page are left out, and a whole page is replaced by an explanation. */
         @Override
@@ -320,7 +325,7 @@ final class Pages {
             if (view != tab.web) return;
             tab.checkable = true;
             // Without the scheme, because the engine itself may have changed http to https.
-            if (afterScheme(error.getUrl()).equals(afterScheme(opening))) fail(error.getUrl(), NOT_SAFE, NOT_SAFE_TEXT);
+            if (afterScheme(error.getUrl()).equals(afterScheme(opening))) notSafe(error.getUrl());
         }
 
         private String afterScheme(String url) {
@@ -329,8 +334,8 @@ final class Pages {
 
         /** A site that Tidelight wanted over https and that only works without. */
         private void unencrypted(String url) {
-            fail(url, "No encrypted connection", "This site doesn't seem to offer one. Without it, others on the way can read and change "
-                    + "what you see and type. You chose to be asked.", "Open it without encryption", url);
+            fail(url, t("No encrypted connection"), t("This site doesn't seem to offer one. Without it, others on the way can read and change "
+                    + "what you see and type. You chose to be asked."), t("Open it without encryption"), url);
         }
 
         private void fail(String url, String... failure) {
@@ -340,6 +345,7 @@ final class Pages {
                 return;
             }
             tab.failure = failure;
+            tab.unsafe = false;
             tab.failedUrl = url;
             tab.url = url;
             tab.title = "";

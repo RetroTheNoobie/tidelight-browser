@@ -54,13 +54,13 @@ PAGES = {
     '/probe': page('Probe page', '<p>Looking<script>document.title="Cores "+navigator.hardwareConcurrency+" gpc "+navigator.globalPrivacyControl'
                    '+" motion "+(typeof DeviceMotionEvent)</script>'),
     '/links': page('Links page', '<p><a href="/two?utm_source=tide&a=1">Follow the tide</a>'),
-    '/login': page('Login page', '<form action="/in"><input name=mail type=email placeholder=Mail><p><input name=pw type=password placeholder=Word>'
+    '/login': page('Login page', '<form action="/in"><input name=mail placeholder=Mail><p><input name=pw type=password placeholder=Word>'
                    '<p><button>Go in</button></form><script>setInterval(()=>{let p=document.querySelector("[name=pw]").value;'
                    'document.title="Login has "+(p?p.length:"nothing")},300)</script>'),
     '/leaky': page('Leaky page', '<form action="http://10.0.2.2:8765/in"><input name=mail><p><input name=pw type=password></form>'
                    '<script>setInterval(()=>document.title="Leaky has "+(document.querySelector("[name=pw]").value||"nothing"),300)</script>'),
     '/in': page('Inside page', '<p>Signed in.'),
-    '/stamp': page('Stamp page', '<script>document.title="Stamp "+(document.cookie.match(/who=(\w+)/)||["","of nobody"])[1];'
+    '/stamp': page('Stamp page', '<script>document.title="Stamp "+(document.cookie.match(/who=([a-z]+)/)||["","of nobody"])[1];'
                    'if(location.search)document.cookie="who="+location.search.slice(1)+";max-age=9999"</script>'),
     '/files': page('Files page', '<p><a href="/tides.bin">Get the file</a><p><a href="/moved">Get the big one</a><p><a href="/gone.bin">Get the lost one</a>'
                   '<p><a href="#" onclick="var a=document.createElement(\'a\');a.href=window.URL.createObjectURL(new Blob([\'made here\'],{type:\'text/plain\'}));'
@@ -771,7 +771,7 @@ def keeping(apk):
         saw = toast_or('Saved sites' if message == 'Saved in' else 'Save this page now')
         close_panels()
     visit('/typed', 'Write here')
-    tap('Your note')
+    tap_at([i for i in screen() if i[2] == 'android.widget.EditText'][-1])
     shell('input text secretnote')
     time.sleep(1)
     back()
@@ -930,7 +930,7 @@ def tabs(apk):
     shot('energy')
     close_panels()
     visit('/typed', 'Write here')
-    tap('Your note')
+    tap_at([i for i in screen() if i[2] == 'android.widget.EditText'][-1])
     shell('input text secretnote')
     time.sleep(1)
     back()
@@ -1484,6 +1484,21 @@ def extras(apk):
     time.sleep(6)
     shot('update')
     close_panels()
+
+    step('speaks another language')
+    settings('Language')
+    tap('Deutsch')
+    time.sleep(2)
+    tap('Menü')
+    wait('Lesezeichen')
+    tap('Einstellungen')
+    wait('Suchmaschine')
+    shot('german')
+    scroll_to('Sprache')
+    tap('Sprache')
+    tap('Wie auf dem Handy')
+    time.sleep(2)
+    wait('Menu')
 
     step('deletes browsing data, and resets')
     settings('Delete browsing data')

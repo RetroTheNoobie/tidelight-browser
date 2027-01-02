@@ -1,0 +1,717 @@
+Lesezeichen entfernt
+Lesezeichen hinzugefügt
+Es gibt keine App, um Dateien auszuwählen
+Zurück
+Vorwärts
+Startseite
+Nicht sicher
+Ausfüllen
+Neu laden
+Neuer Tab
+Lesezeichen
+Teilen
+Menü
+Auf der Seite suchen
+Voriger Treffer
+Nächster Treffer
+Suche schließen
+Suche oder Adresse
+Adresse:
+, nicht sicher
+, verschlüsselt
+Anhalten
+1 Tab offen
+Tabs offen
+Zurückgehen
+Noch einmal versuchen
+Direkt zu
+Herausfinden, woran es liegt
+In neuem Tab geöffnet
+Diese Seite ließ sich nicht öffnen
+Dieser Arbeitsbereich hat eigene Anmeldungen, und das Android System WebView dieses Handys kann sie gerade nicht getrennt halten. Aktualisiere es, oder schalte das für diesen Arbeitsbereich aus.
+Diese Seite ist stehen geblieben
+Etwas auf der Seite hat sie abstürzen lassen. Deine anderen Tabs sind in Ordnung.
+Dein Handy brauchte den Speicher für etwas anderes. Deine anderen Tabs sind in Ordnung.
+Tidelight öffnet diese Art von Adresse nicht
+Suchen oder Adresse eingeben
+Keine
+von
+In neuem Tab öffnen
+In privatem Tab öffnen
+Link kopieren
+Link teilen
+Bild speichern
+Kopiert
+Eine andere App öffnen?
+Diese Seite
+möchte einen Link außerhalb von Tidelight öffnen.
+Öffnen
+Keine App auf diesem Handy kann das öffnen
+Hier bleiben
+Name
+Passwort
+fragt nach einem Passwort
+Anmelden
+Abbrechen
+Woran liegt es?
+Nur diese Seite wird gefragt:
+Wartet
+Wird geprüft…
+Das ließ sich nicht prüfen.
+Keine rechtzeitige Antwort.
+Nicht geprüft
+All das geht jetzt, also öffnet sich die Seite vielleicht beim nächsten Versuch. Wenn nicht, hat die Seite selbst ein Problem.
+Die Schritte danach brauchen diesen, deshalb endet die Prüfung hier.
+Dein Handy ist in einem Netz.
+Dein Handy ist in keinem Netz. Schalte WLAN oder mobile Daten ein und den Flugmodus aus.
+Der Name wurde nicht gefunden. Vielleicht ist er vertippt, die Seite gibt es nicht mehr, oder dein Netz erreicht das Internet nicht.
+Die Adresse ist eine Zahl, also gibt es keinen Namen zu suchen.
+Der Name wurde gefunden:
+Der Server antwortet.
+Der Server lehnt die Verbindung ab. Die Seite ist vielleicht gerade nicht in Betrieb.
+Der Server antwortet nicht. Er ist vielleicht nicht in Betrieb, oder dein Netz blockiert ihn.
+Von deinem Netz führt kein Weg zum Server.
+Diese Adresse nutzt keine. Andere auf dem Weg können mitlesen.
+Das Zertifikat gehört zu einem anderen Namen. Vielleicht gibt sich jemand als die Seite aus, oder sie ist falsch eingerichtet.
+Die Seite hat bewiesen, wer sie ist, und die Verbindung ist verschlüsselt.
+Der Server wurde mit der Verschlüsselung nicht rechtzeitig fertig.
+Das Zertifikat gilt zu dieser Zeit nicht. Prüfe Datum und Uhrzeit deines Handys; stimmen sie, muss die Seite es erneuern.
+Die Seite konnte nicht beweisen, wer sie ist: Niemand, dem dein Handy vertraut, steht hinter ihrem Zertifikat.
+Der Server und dein Handy konnten sich nicht auf eine Verschlüsselung einigen.
+Der Server hat die Verbindung abgebrochen.
+Verbindung deines Handys
+Name der Seite
+Server der Seite
+Verschlüsselung
+Wird heruntergeladen:
+von
+Diese Datei herunterladen?
+Herunterladen
+Danach öffnen
+Ohne diese Erlaubnis lassen sich keine Dateien speichern
+Der Download konnte nicht starten
+Diese Datei ist zu groß, um sie aus einer Seite heraus zu speichern
+Die Seite hat die Datei nicht herausgegeben
+In Downloads gespeichert
+Die Datei konnte nicht geschrieben werden. Ist noch Platz auf dem Handy?
+Deine Dateien sind im Ordner Downloads deines Handys
+Die Datei ist nicht mehr da
+Keine App auf deinem Handy öffnet diese Art von Datei
+Downloads
+Downloads durchsuchen
+Was du herunterlädst, steht hier. Die Dateien sind im Ordner Downloads deines Handys.
+Nichts gefunden
+Mehr zu Downloads
+Alle anhalten
+Alle fortsetzen
+Fertige entfernen
+Ordner Downloads öffnen
+Angehalten
+%s Verbindungen
+Anhalten
+Fortsetzen
+Mehr zu
+Danach nicht öffnen
+Adresse kopieren
+Aus der Liste nehmen
+Abbrechen und löschen
+Datei löschen
+Datei löschen?
+Löschen
+Dieses Handy kann nicht drucken
+Dein Startbildschirm nimmt keine Symbole von Apps an
+Zum Startbildschirm hinzufügen
+Wird gesucht…
+Das ließ sich nicht herausfinden. Bist du mit dem Internet verbunden?
+Du hast die neueste Version
+Es gibt eine neue Version:
+Lade sie von der Seite von Tidelight und installiere sie über diese. Deine Tabs, Lesezeichen und Einstellungen bleiben.
+Seite öffnen
+Jetzt nicht
+Willkommen
+Tidelight ist ein leichter Browser ohne Konten und ohne Statistik. Was du tust, bleibt auf diesem Handy. Das hier sind die wichtigsten Entscheidungen; sie stehen alle auch in den Einstellungen.
+Hell oder dunkel
+Wie das Handy
+Hell
+Dunkel
+Aussehen
+Farben, Startseite und Leiste
+Suchmaschine
+Werbung und Tracker blockieren
+Öffentliche Listen dazunehmen, um mehr zu blockieren
+Privatsphäre
+Wie viel Websites erfahren dürfen
+Tresor
+Passwörter, Karten, Adressen und Texte
+Tidelight zum Hauptbrowser machen
+Links aus anderen Apps öffnen sich hier
+Lossurfen
+Tastenkürzel
+Für eine Tastatur, die mit deinem Handy verbunden ist. Tippe auf eines, um es zu ändern.
+Aus
+Drücke jetzt die neuen Tasten, mit Strg oder Alt.
+Wie am Anfang
+Tab schließen
+Geschlossenen Tab wieder öffnen
+Nächster Tab
+Tab davor
+Adressleiste
+Verlauf
+Neuer privater Tab
+Drucken
+Alle Tabs
+Heruntergeladen
+%s Downloads
+Die Verbindung brach ab
+Der Server hat nicht geantwortet
+Etwas ging schief
+Der Server erlaubt es nicht. Melde dich auf der Seite an und versuche es noch einmal.
+Der Server hat mit einem Fehler geantwortet
+Der Server hat etwas anderes geschickt, als verlangt war
+Der Server wollte die Datei unverschlüsselt schicken
+Der Server schickt dich immer wieder im Kreis
+Farben
+Helles Thema
+Dunkles Thema
+Größe von Listen und Leisten
+Kompakt
+Normal
+Geräumig
+Dunkle Farben auf Websites
+Nur wenn Tidelight dunkel ist. Seiten mit eigenen dunklen Farben behalten sie.
+Dunkle Farben auf Websites brauchen Android 10.
+Aufbau
+Ruhig: ein Bild und deine Lesezeichen
+Uhr: die Zeit und deine Seiten
+Tafel: Uhr, Notizen und Seiten
+Leer
+Eine Seite von dir
+Ihre Adresse
+Bild
+Licht über dem Wasser
+Wellen
+Ein Foto von dir
+Uhr
+Notizen
+Auf diesem Handy, nicht verschlüsselt
+Leiste
+Platz
+Unten
+Oben
+Knopf:
+Das Menü bleibt immer. Was keinen Knopf hat, steht im Menü.
+Es ist Platz für %s Knöpfe
+Adresse
+Tidelight behält eine kleine Kopie davon auf diesem Handy.
+Auswählen
+Auswählen und weichzeichnen
+Dieses Bild ließ sich nicht lesen
+Akzentfarbe, für jedes Thema
+Akzent des Themas
+Akzent
+in Gebrauch
+Ein Thema machen
+Beginnt mit dem, das du nutzt
+Ein Thema einfügen
+Eine Zeile, die dir jemand gegeben hat
+Halte ein Thema gedrückt, um es zu ändern, zu kopieren oder zu löschen.
+Leiserer Text
+Als eine Zeile kopieren
+Ändern
+Ein ähnliches machen
+Das ist kein Thema von Tidelight
+Themen-Werkstatt
+So sieht es aus
+Schwer zu lesen:
+Kontrast
+Alles ist gut zu lesen.
+Speichern und nutzen
+Mein Thema
+Nutzen
+Hintergrund
+Karten und Felder
+Text
+Linien
+Warnungen
+Tabs
+Farbton
+Stärke
+Helligkeit
+Lesezeichen
+Hier ist noch nichts. Öffne eine Seite und tippe auf Menü und Lesezeichen.
+Halte ein Lesezeichen oder einen Ordner gedrückt, um es zu ändern.
+Mehr zu Lesezeichen
+Lesezeichen:
+Ordner
+Umbenennen
+Ordner entfernen, Lesezeichen behalten
+Ordner mit seinen Lesezeichen löschen
+Ordner umbenennen
+Ordner mit seinen Lesezeichen löschen?
+In einen Ordner verschieben
+Entfernen:
+Lesezeichen umbenennen
+Kein Ordner
+Neuer Ordner
+Lesezeichen als Datei
+Aus einem anderen Browser übernehmen
+In eine Datei ausgeben
+Diese Datei ließ sich nicht lesen
+In dieser Datei sind keine Lesezeichen. Wähle die HTML-Datei, die der andere Browser ausgegeben hat.
+Neu:
+Schon hier:
+Ausgelassen, da es keine Websites sind:
+Statistik
+Diese Zahlen entstehen auf diesem Handy und gehen an niemanden. Private Tabs werden nicht gezählt.
+Gezählt seit
+Blockierte Werbung und Tracker
+Besuchte Seiten
+Aus deinem Verlauf, der die letzten 2000 Seiten behält. Eine Seite zählt einmal am Tag.
+Meistbesuchte Websites
+In deiner Liste
+Dafür heruntergeladen
+Zahlen neu beginnen
+Dein Verlauf und deine Downloads bleiben
+Heute
+In den letzten 7 Tagen
+Insgesamt
+Zahlen neu beginnen?
+Gezählt wird nur, was ab jetzt kommt.
+Neu beginnen
+Einstellungen
+Surfen
+Deine eigenen Suchmaschinen
+Mit einem Stichwort in der Adressleiste
+Adressen beim Tippen vervollständigen
+Aus deinen Lesezeichen und deinem Verlauf, nur auf diesem Handy
+Textgröße der Seiten
+Klein
+Groß
+Größer
+Am größten
+Wie auf dem Handy
+Sprache
+Tabs und Energie
+Spart gerade Energie
+Verbindungen für jeden Download
+Privatsphäre und Sicherheit
+An, nur mit der eingebauten Liste
+An, mit der eingebauten Liste und
+öffentlichen
+Streng
+Deine eigene Wahl
+Normal
+Vor gefährlichen Seiten warnen
+Nutzt Google Safe Browsing, einen Teil des WebView auf deinem Handy
+Verlauf löschen
+Cookies und Websitedaten löschen
+Meldet dich von Websites ab
+Zeitmaschine
+Nach einer neuen Version sehen
+Fragt GitHub, nur wenn du hier tippst
+Über & Lizenzen
+Version
+Tippe auf eine Seite, um ihre Werbung wieder zu blockieren
+Schließen
+Suche in den Einstellungen deines Handys nach Standard-Apps
+Cookies und Websitedaten löschen?
+Du wirst von Websites abgemeldet.
+Du wirst in diesem Arbeitsbereich von Websites abgemeldet.
+Gelöscht
+Tabs schlafen lassen
+Nach 5 Minuten
+Nach 10 Minuten
+Nach 15 Minuten
+Nach 30 Minuten
+Nach einer Stunde
+Nicht nach Zeit
+Höchstens so viele Seiten zugleich wach
+1, am leichtesten
+10, für Handys mit viel Speicher
+Ein schlafender Tab lädt neu, wenn du ihn öffnest. Tabs mit getipptem Text bleiben wach.
+Energie sparen
+Wenn das Handy Energie spart
+Immer
+Nie
+Dann bleibt nur eine Seite wach, Tabs schlafen nach 5 Minuten, und nichts wird im Voraus geladen.
+Links beim Berühren schon laden
+Seiten derselben Website öffnen sich etwas schneller und brauchen mehr Daten
+Suchmaschinen
+Suchmaschine hinzufügen
+Tippe das Stichwort, ein Leerzeichen und deine Wörter in die Adressleiste. Bei den eingebauten setze @ vor den Namen, etwa „@bing flut“.
+Stichwort
+Adresse mit %s für die Wörter
+Das Stichwort ist ein Wort ohne . : / oder @
+Gib ihr einen Namen
+Die Adresse beginnt mit https:// und hat %s nach der Website
+Streng: manche Seiten gehen vielleicht nicht
+Was du unten eingeschaltet hast
+Verbindungen und Links
+Immer fragen, bevor eine Seite ohne Verschlüsselung geöffnet wird
+Versucht zuerst https
+Links säubern
+Nimmt die Teile heraus, die dir nur von Seite zu Seite folgen
+Websites bitten, deine Daten nicht zu verkaufen oder zu teilen
+Global Privacy Control
+Websites bitten, dir nicht zu folgen
+Do Not Track, ein älteres Zeichen, dem wenige Seiten folgen
+Anderen Websites nicht sagen, woher du kommst
+Was Seiten herausfinden können
+Dein Android System WebView ist zu alt, als dass das immer wirkt. Aktualisiere es im Play Store.
+Dein Handy schwerer erkennbar machen
+Verwischt, was Zeichenfläche, Ton, Grafik und Hardware darüber verraten
+Deine Internetadresse bei Anrufen verbergen
+Anrufe brauchen dann das Relais des Dienstes und gehen nicht, wo es keines gibt
+3D-Grafik blockieren (WebGL)
+Karten und Spiele brauchen sie
+WebGPU blockieren
+Bewegungssensoren und Geräte blockieren
+Versteckte Meldungen beim Verlassen oder Tippen blockieren
+Lesen der Zwischenablage und deines Ortes blockieren
+Seiten ohne diesen Schutz
+Tippe auf eine Seite, um sie wieder zu schützen
+Schutz der Privatsphäre
+Schalte ihn aus, wenn die Seite nicht geht
+Wie überall
+Winzig
+Doppelt
+Textgröße
+Dunkle Farben
+Immer, wenn Tidelight dunkel ist
+Oder als PDF speichern
+Deine Stile (CSS)
+In Gebrauch
+Dein Skript (JavaScript)
+Deine Stile
+Dein Skript
+Für
+Sie ändern, wie die Seite für dich aussieht.
+Es kann auf dieser Seite alles tun, was du kannst. Nutze nur, was du geschrieben hast oder verstehst. Nicht in privaten Tabs.
+Speichern
+Das ist zu lang
+keine Verbindung zu ihrem Server
+ihr Server hat mit einem Fehler geantwortet
+was ankam, ist keine Liste
+es ist kein Platz, um sie zu speichern
+Blockieren
+Werbung und Tracker blockieren
+Öffentliche Listen
+Keine, nur die eingebaute Liste
+Klein: Werbeserver
+Mittel: Werbung und Tracker
+Groß: auch Cookie-Hinweise und anderes Lästiges
+Verstecken, was von Werbung bleibt
+Leere Flächen und Werbung, die von der Seite selbst kommt
+Werbung aus YouTube-Videos nehmen
+Dein Android System WebView ist zu alt, als dass das immer wirkt
+Meine eigenen Regeln
+Für alle, die die Schreibweise von uBlock Origin kennen
+Seiten, auf denen Werbung erlaubt ist
+Genutzte Listen
+Noch nicht da
+Geprüft
+Konnte nicht geholt werden:
+Die letzte Fassung bleibt in Gebrauch.
+In einigen Minuten wird wieder gefragt.
+Die Listen werden geholt…
+Listen jetzt aktualisieren
+Sie werden einmal in der Woche geprüft
+Die Listen kommen von den Servern ihrer Autoren, die dabei die Internetadresse deines Handys sehen. Tippe auf eine Liste für ihre Seite.
+Eine in jeder Zeile. ||ads.example^ blockiert einen Server, example.com##.banner versteckt einen Teil einer Seite, und @@ davor macht eine Ausnahme.
+Regeln
+Die Regeln konnten nicht gespeichert werden
+Gespeichert
+Gespeichert, aber diese bewirken hier nichts
+Die Seite wurde nicht gefunden. Prüfe die Adresse auf Tippfehler und ob du mit dem Internet verbunden bist.
+Die Seite hat nicht geantwortet. Sie ist vielleicht nicht in Betrieb, oder deine Internetverbindung ist schwach.
+Die Seite schickt dich immer wieder im Kreis. Vielleicht hilft es, in den Einstellungen die Cookies zu löschen.
+Gefährliche Seite
+Diese Seite ist für Tricks oder schädliche Dateien bekannt und wurde deshalb nicht geöffnet.
+Unterwegs ging etwas schief
+Diese Verbindung ist nicht sicher
+Die Seite konnte nicht beweisen, wer sie ist. Vielleicht hört jemand mit oder gibt sich als sie aus. Tidelight hat die Seite nicht geöffnet. Prüfe auch, ob Datum und Uhrzeit deines Handys stimmen.
+Keine verschlüsselte Verbindung
+Diese Seite bietet anscheinend keine an. Ohne sie können andere unterwegs lesen und ändern, was du siehst und tippst. Du wolltest gefragt werden.
+Ohne Verschlüsselung öffnen
+Wörter werden gesucht mit
+Text löschen
+Menü schließen
+Suchen
+Alle privaten Tabs schließen
+Desktop-Ansicht
+Nichts blockiert auf dieser Seite
+blockiert auf dieser Seite
+fehlt:
+Werbung auf dieser Seite blockieren
+Diese Website
+Private Tabs brauchen Android 9 oder neuer
+Verlauf durchsuchen
+Hier ist nichts.
+Vergessen:
+Die letzte Stunde
+Der letzte Tag
+Alles
+Verlauf gelöscht
+, ein leichter Browser für Android. Er hat keine Konten, sendet keine Statistik und behält Verlauf, Lesezeichen und Tabs nur auf diesem Handy.
+Seite von Tidelight
+Dank
+Beruht auf Ideen und Code aus Gunwale von Hansolox80 und Mitwirkenden, genutzt unter der MIT-Lizenz.\n\nTidelight ist ein inoffizielles, eigenes Projekt. Es wird von den Autoren von Gunwale weder gemacht noch geprüft oder empfohlen; bitte melde ihnen keine Probleme mit Tidelight.
+Seite von Gunwale
+Aus Gunwale, alles verändert: wie getippter Text von Adressen unterschieden wird, die eingebaute Liste der Werbe- und Tracker-Server, die Auswahl öffentlicher Listen, das Skript gegen Werbung in YouTube-Videos, die Regeln, was die Zeitmaschine nie behält, und die Liste der verfolgenden Teile in Links.
+Lizenz von Gunwale
+Andere Software in dieser App
+Auch unter
+Kamera
+Mikrofon
+nutzen:
+und
+wissen, wo du bist
+Diese Seite möchte
+Diesmal erlauben
+Nicht erlauben
+Privater Tab
+Wenn du deine privaten Tabs schließt, werden ihr Verlauf, ihre Cookies und Websitedaten gelöscht. Heruntergeladene Dateien bleiben. Websites und dein Internetanbieter können deine Besuche trotzdem sehen.
+Tippe auf die Leiste unten, um zu suchen oder eine Seite zu öffnen.
+Neu hier?
+Die ersten Schritte mit Tidelight
+Weglegen
+Private Tabs
+Arbeitsbereiche
+Mehr zu Tabs
+Tabs durchsuchen
+Zuletzt geschlossen
+Wieder öffnen:
+Gruppe
+Name und Farbe
+Gruppe auflösen
+Ihre Tabs schließen
+schläft
+Jetziger Tab:
+Tab:
+Lösen
+Anheften
+Ton an
+Stumm
+Dein Android System WebView ist dafür zu alt
+Verdoppeln
+Nach vorn
+Nach hinten
+In eine neue Gruppe
+In die Gruppe
+Aus der Gruppe nehmen
+Neben dem jetzigen Tab zeigen
+Die anderen Tabs schließen
+Als Liste zeigen
+Mit Bildern zeigen
+Die anderen Tabs jetzt schlafen lassen
+Geteilte Ansicht beenden
+Alle Tabs schließen
+Alle Tabs schließen?
+Jeder Arbeitsbereich hat eigene Tabs und Gruppen. Die anderen brauchen keinen Speicher, solange sie geschlossen sind.
+Jetzt offen
+zum Umbenennen tippen
+Es gibt schon einen mit diesem Namen
+Eigene Anmeldungen
+In diesem Arbeitsbereich wissen Websites nicht, wer du in den anderen bist
+Anmeldungen für jeden Arbeitsbereich brauchen ein neueres Android System WebView.
+1 Tab
+%s Tabs
+Diesen Arbeitsbereich und seine Tabs löschen?
+Neuer Arbeitsbereich
+Erster Arbeitsbereich
+Diesem Arbeitsbereich eigene Anmeldungen geben?
+Wieder die gemeinsamen Anmeldungen nutzen?
+Du bist hier zuerst abgemeldet, und die offenen Seiten laden neu. Cookies und Websitedaten bleiben ab jetzt getrennt; Verlauf und Lesezeichen nicht.
+Cookies und Websitedaten dieses Arbeitsbereichs werden gelöscht, und die offenen Seiten laden neu.
+Das ging nicht. Ist noch Platz auf dem Handy?
+In der Zeitmaschine gespeichert
+Seit der letzten Kopie hat sich nichts geändert
+Nicht gespeichert, weil auf der Seite getippter Text steht
+Seiten zum Anmelden oder Bezahlen werden nie gespeichert
+Diese Seite steht auf deiner Liste der nie gespeicherten Seiten
+Die Zeitmaschine ist aus
+Es gibt keine Seite zu speichern
+Die Seite konnte nicht gespeichert werden
+Seiten speichern
+Klug: Seiten, auf denen du eine Weile bleibst
+Nur Seiten, die du beobachtest
+Nur wenn du es willst
+Behält Kopien von Seiten auf diesem Handy, um sie ohne Internet zu lesen und zu sehen, was sich geändert hat. Private Tabs, getippter Text und Seiten zum Anmelden oder Bezahlen werden nie gespeichert.
+Diese Seite jetzt speichern
+Gespeicherte Seiten
+1 Kopie
+%s Kopien
+Mehr
+Tabs eines anderen Tages
+Beobachtete Seiten
+Seiten, die nie gespeichert werden
+Platz für Kopien
+Alle Kopien löschen
+In Gebrauch:
+Eine Website in jeder Zeile, etwa example.com
+Alle Kopien löschen?
+Die Tabs anderer Tage gehen mit.
+Manche Dateien ließen sich nicht löschen
+Hier ist noch nichts. Tage werden behalten, solange die Zeitmaschine an ist.
+Alle Tabs dieses Tages öffnen
+Diese Kopie löschen
+Alles von dieser Seite löschen
+Seite
+Links
+Vergleichen
+Von dieser Seite gibt es noch keine andere Kopie
+Vergleichen mit
+Die Seite von heute öffnen?
+Diese Kopie lässt sich nicht öffnen
+Was sich geändert hat
+Aussehen
+1 Zeile gleich
+%s Zeilen gleich
+Dazu:
+Weg:
+Der Text ist gleich.
+Trenner zwischen alt und neu
+Alt
+Neu
+Eine Bildschirmsperre ist nötig
+Der Tresor wird mit der Bildschirmsperre deines Handys geöffnet. Richte zuerst in den Einstellungen von Android eine PIN, ein Muster oder ein Passwort ein.
+Der Schlüssel deines Tresors ist weg. Android löscht ihn, wenn die Bildschirmsperre ausgeschaltet wird. Niemand kann diesen Tresor mehr öffnen, auch du nicht.
+Die Datei des Tresors lässt sich nicht lesen.
+Der Tresor öffnet sich nicht
+Tresor löschen
+Deinen Tresor öffnen
+Der Tresor ist noch zu
+Der Tresor konnte nicht gespeichert werden
+Einen Tresor anlegen?
+Er behält Passwörter, Karten, Adressen und Texte nur auf diesem Handy, verschlüsselt und hinter deiner Bildschirmsperre.\n\nEs gibt nirgends eine Kopie. Wenn du die Bildschirmsperre ausschaltest, Tidelight löschst oder das Handy verlierst, ist alles darin verloren. Gib deine Passwörter aus, wenn du eine Kopie brauchst.
+Anlegen
+Noch keine
+Möglichkeiten
+Anbieten, Passwörter zu speichern
+Wenn du dich auf einer Website angemeldet hast
+Passwörter übernehmen
+Aus der CSV-Datei eines anderen Browsers
+Passwörter ausgeben
+Als CSV-Datei, die jeder lesen kann
+Tresor jetzt schließen
+Er schließt sich von selbst 5 Minuten nach dem letzten Gebrauch und 1 Minute nachdem du Tidelight verlassen hast. Prüfnummern von Karten werden nie behalten.
+Suchen
+Hinzufügen
+Zeigen
+Verbergen
+Tippe auf eine Zeile, um sie zu kopieren. Nach einer Minute wird sie aus der Zwischenablage genommen.
+Das aus dem Tresor löschen?
+Titel, wenn du magst
+Ein starkes Passwort machen
+Die Prüfnummer der Karte wird nicht behalten: Tippe sie beim Bezahlen selbst.
+Passwörter werden nur für Seiten behalten, die mit https:// beginnen
+Das Passwort fehlt
+Das ist keine Kartennummer
+Der Monat ist eine Zahl von 1 bis 12
+Das Jahr stimmt nicht
+Das konnte nicht gespeichert werden
+kopiert
+Tresor löschen?
+Alle Passwörter, Karten, Adressen und Texte darin sind für immer verloren.
+Alles darin löschen
+Der Tresor ist gelöscht
+Passwörter ausgeben?
+Die Datei ist NICHT verschlüsselt. Jede App und jeder Mensch, der sie bekommt, kann alle deine Passwörter lesen. Lösche sie, sobald du sie nicht mehr brauchst.
+Ausgeben
+In deinen Ordner Downloads ausgegeben
+Die Datei konnte nicht geschrieben werden
+Das ist keine Datei mit Passwörtern
+Passwörter übernommen
+Schon da:
+Ausgelassen, da sie nicht für eine https-Seite sind:
+Die Datei ist nicht verschlüsselt. Lösche sie jetzt, wenn du sie nicht brauchst.
+Diese Seite ist nicht verschlüsselt, deshalb wird hier nichts ausgefüllt.
+Passwort dieser Seite
+Für genau diese Seite ist kein Passwort da.
+Karte, ohne ihre Prüfnummer
+Tresor öffnen
+Die Seite hat sich geändert. Es wurde nichts ausgefüllt.
+Nicht ausgefüllt: Dieses Formular würde es unverschlüsselt senden
+Auf dieser Seite gibt es kein Feld dafür
+Dieses Passwort speichern?
+Hier nie
+Dieses Passwort war schon gespeichert
+Passwort gespeichert
+Neues Passwort gespeichert
+Passwörter
+Karten
+Adressen
+Texte
+Adresse der Seite
+Benutzername
+Notiz
+Name auf der Karte
+Kartennummer
+Monat des Ablaufs
+Jahr des Ablaufs
+Voller Name
+Firma
+Straße und Nummer
+Postleitzahl
+Ort
+Region
+Land
+Telefon
+E-Mail
+Deine Daten
+Nur auf diesem Handy
+Übernehmen und ausgeben
+Anpassungen als Datei
+Themen, Aussehen, Regeln und Einstellungen
+Surfdaten löschen
+Verlauf, Cookies, Cache und die Liste der Downloads
+Zurücksetzen
+Die Einstellungen oder alles
+In Downloads gespeichert:
+Für ein neues Handy oder um dein Aussehen weiterzugeben. In der Datei: deine Themen, das Aussehen von Tidelight, deine Suchmaschinen und Blockierregeln, Textgröße, dunkle Farben und Stile für einzelne Seiten und die einfachen Einstellungen.
+Nie in der Datei: Verlauf, Lesezeichen, Tabs, Notizen, Passwörter, deine Startadresse, dein Foto und Skripte für Seiten. Aber sie nennt die Websites, für die du etwas gewählt hast.
+In den Ordner Downloads
+Übernehmen
+Zeigt, was in der Datei ist, bevor sich etwas ändert
+Diese Datei lässt sich nicht nutzen
+Sie ist keine Anpassung von Tidelight, beschädigt oder von einer neueren Version. Es wurde nichts geändert.
+Diese Anpassungen nutzen?
+Nutzen
+Die Anpassungen sind in Gebrauch
+Es wurde nichts geändert, die Datei ließ sich nicht nutzen
+Einstellungen:
+Themen:
+Suchmaschinen:
+Blockierregeln:
+Davon Regeln, die etwas erlauben:
+Suchen gehen dann an:
+Aussehen für Seiten:
+Gleiche Einstellungen werden ersetzt. Alles andere bleibt.
+Ausgelassen, weil Tidelight es nicht kennt oder das Surfen unsicherer würde:
+Aus welcher Zeit
+Auch alle Tabs, die du geschlossen hast
+Cookies und Websitedaten
+Meldet dich von Websites ab, in allen Arbeitsbereichen
+Immer alle: Das WebView von Android kann sie nicht nach Zeit löschen.
+Cache
+Teile von Seiten, damit sie schneller laden
+Immer alles: Das WebView von Android kann ihn nicht nach Zeit löschen.
+Liste der Downloads
+Unfertige Downloads werden abgebrochen. Heruntergeladene Dateien bleiben.
+Offene Tabs und Lesezeichen bleiben. Seiten in der Zeitmaschine löschst du dort.
+Es ist nichts gewählt
+Das löschen?
+Einstellungen zurücksetzen
+Behält Lesezeichen, Verlauf, Tabs und Notizen
+Alles löschen
+Als wäre Tidelight gerade erst installiert
+Heruntergeladene Dateien bleiben immer auf deinem Handy.
+Einstellungen zurücksetzen?
+Alle Einstellungen werden wie am Anfang. Deine eigenen Themen, Suchmaschinen, Blockierregeln und was du für einzelne Seiten gewählt hast, werden auch gelöscht; du kannst sie vorher ausgeben. Lesezeichen, Verlauf, Tabs, Notizen, der Tresor, Cookies und gespeicherte Seiten bleiben.
+Alles löschen?
+Der Tresor mit deinen Passwörtern, Tabs, Lesezeichen, Verlauf, Notizen, Einstellungen, gespeicherte Seiten, Cookies und Websitedaten: Tidelight löscht alles, was es behält, und schließt sich. Unfertige Downloads werden abgebrochen. Heruntergeladene Dateien bleiben auf deinem Handy.
+Weiter
+Wirklich alles?
+Das lässt sich nicht rückgängig machen. Auch deine Lesezeichen sind weg, wenn du sie nicht ausgegeben hast.
+Dein Handy hat es nicht erlaubt. Nutze „Speicherinhalt löschen“ auf dieser Seite von Android.
+Die letzte Woche

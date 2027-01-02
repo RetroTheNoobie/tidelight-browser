@@ -391,7 +391,7 @@ public class BrowserActivity extends Activity {
         pill.addView(siteIcon, place);
         siteText = ui.oneLine("", 15, ui.text);
         siteText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        siteWarning = ui.oneLine("Not secure", 11, ui.warning);
+        siteWarning = ui.oneLine(t("Not secure"), 11, ui.warning);
         siteWarning.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout site = ui.column();
         site.addView(siteText);
@@ -401,7 +401,7 @@ public class BrowserActivity extends Activity {
         keyButton = ui.button(R.drawable.ic_key, t("Fill in"), () -> panels.vault.openFor(tab));
         keyButton.setVisibility(panels.vault.found.isEmpty() ? View.GONE : View.VISIBLE);
         pill.addView(keyButton, ui.dp(40), ui.dp(46));
-        reloadButton = ui.button(R.drawable.ic_reload, "Reload", this::reloadOrStop);
+        reloadButton = ui.button(R.drawable.ic_reload, t("Reload"), this::reloadOrStop);
         pill.addView(reloadButton, ui.dp(46), ui.dp(46));
         pill.setOnClickListener(v -> openAddress());
         bar.addView(pill, Ui.rest(ui.dp(46)));
@@ -425,7 +425,7 @@ public class BrowserActivity extends Activity {
             if (!tab.isEmpty()) share(tab.url);
         }), wide, ui.dp(48));
         if (chosen.contains("tabs")) bar.addView(tabsPlace, wide, ui.dp(48));
-        bar.addView(ui.button(R.drawable.ic_menu, "Menu", () -> open(panels.menu(tab))), wide, ui.dp(48));
+        bar.addView(ui.button(R.drawable.ic_menu, t("Menu"), () -> open(panels.menu(tab))), wide, ui.dp(48));
         return bar;
     }
 
@@ -434,7 +434,7 @@ public class BrowserActivity extends Activity {
         findBar.setBackgroundColor(ui.back);
         findBar.setPadding(ui.dp(8), 0, ui.dp(4), 0);
         findBar.setVisibility(View.GONE);
-        findField = ui.field("Find in page");
+        findField = ui.field(t("Find in page"));
         findField.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         findField.addTextChangedListener(new TextWatcher() {
             @Override
@@ -457,9 +457,9 @@ public class BrowserActivity extends Activity {
         findCount = ui.text("", 13, ui.quiet);
         findCount.setPadding(ui.dp(8), 0, ui.dp(4), 0);
         findBar.addView(findCount);
-        findBar.addView(ui.button(R.drawable.ic_up, "Previous match", () -> findNext(false)), ui.dp(44), ui.dp(48));
-        findBar.addView(ui.button(R.drawable.ic_down, "Next match", () -> findNext(true)), ui.dp(44), ui.dp(48));
-        findBar.addView(ui.button(R.drawable.ic_close, "Close search", this::closeFind), ui.dp(44), ui.dp(48));
+        findBar.addView(ui.button(R.drawable.ic_up, t("Previous match"), () -> findNext(false)), ui.dp(44), ui.dp(48));
+        findBar.addView(ui.button(R.drawable.ic_down, t("Next match"), () -> findNext(true)), ui.dp(44), ui.dp(48));
+        findBar.addView(ui.button(R.drawable.ic_close, t("Close search"), this::closeFind), ui.dp(44), ui.dp(48));
     }
 
     /** Draws what the current tab shows. */
@@ -467,22 +467,22 @@ public class BrowserActivity extends Activity {
         if (tab == null) return;
         String[] site = Core.describe(tab.url);
         boolean empty = tab.isEmpty();
-        boolean bad = site[0].equals("insecure") || (tab.failure != null && tab.failure[0].contains("not safe"));
+        boolean bad = site[0].equals("insecure") || (tab.failure != null && tab.unsafe);
         siteIcon.setImageResource(empty ? R.drawable.ic_find : bad ? R.drawable.ic_unlocked
                 : site[0].equals("secure") ? R.drawable.ic_lock : R.drawable.ic_globe);
         int tint = bad ? ui.warning : ui.quiet;
         siteIcon.setImageTintList(android.content.res.ColorStateList.valueOf(tint));
-        String shown = empty ? "Search or address" : site[1].isEmpty() ? tab.url : site[1];
+        String shown = empty ? t("Search or address") : site[1].isEmpty() ? tab.url : site[1];
         siteText.setText(shown);
         siteText.setTextColor(empty ? ui.quiet : ui.text);
         siteWarning.setVisibility(bad ? View.VISIBLE : View.GONE);
         findViewById(R.id.address).setContentDescription(
-                empty ? "Search or address" : "Address: " + shown + (bad ? ", not secure" : site[0].equals("secure") ? ", encrypted" : ""));
+                empty ? t("Search or address") : (t("Address:") + " ") + shown + (bad ? t(", not secure") : site[0].equals("secure") ? t(", encrypted") : ""));
         reloadButton.setVisibility(empty ? View.GONE : View.VISIBLE);
         reloadButton.setImageResource(tab.loading ? R.drawable.ic_close : R.drawable.ic_reload);
-        reloadButton.setContentDescription(tab.loading ? "Stop" : "Reload");
+        reloadButton.setContentDescription(tab.loading ? t("Stop") : t("Reload"));
         tabsButton.setText(tabs.size() > 99 ? "∞" : "" + tabs.size());
-        ((View) tabsButton.getParent()).setContentDescription(tabs.size() == 1 ? "1 tab open" : tabs.size() + " tabs open");
+        ((View) tabsButton.getParent()).setContentDescription(tabs.size() == 1 ? t("1 tab open") : tabs.size() + " " + t("tabs open"));
         boolean canGoBack = canGoBack();
         backButton.setEnabled(canGoBack);
         backButton.setAlpha(canGoBack ? 1f : 0.35f);
@@ -502,7 +502,7 @@ public class BrowserActivity extends Activity {
             text.setPadding(0, ui.dp(10), 0, ui.dp(22));
             failureView.addView(text);
             if (tab.failure.length == 4) {
-                failureView.addView(ui.action("Go back", this::leaveFailure), new LinearLayout.LayoutParams(Ui.WRAP, ui.dp(48)));
+                failureView.addView(ui.action(t("Go back"), this::leaveFailure), new LinearLayout.LayoutParams(Ui.WRAP, ui.dp(48)));
                 String instead = tab.failure[3];
                 TextView on = ui.text(tab.failure[2], 15, ui.warning);
                 on.setGravity(Gravity.CENTER);
@@ -513,7 +513,7 @@ public class BrowserActivity extends Activity {
                 });
                 failureView.addView(on);
             } else {
-                failureView.addView(ui.action("Try again", this::reloadOrStop), new LinearLayout.LayoutParams(Ui.WRAP, ui.dp(48)));
+                failureView.addView(ui.action(t("Try again"), this::reloadOrStop), new LinearLayout.LayoutParams(Ui.WRAP, ui.dp(48)));
                 String behind = Core.behind(tab.failedUrl == null ? "" : tab.failedUrl);
                 if (!behind.isEmpty()) {
                     // The link went through a service that counts clicks, and that is what failed or was blocked.
@@ -717,7 +717,7 @@ public class BrowserActivity extends Activity {
         add(url, tab.id);
         App.saveSoon();
         render();
-        say("Opened in a new tab");
+        say(t("Opened in a new tab"));
     }
 
     void select(long id) {
@@ -841,9 +841,9 @@ public class BrowserActivity extends Activity {
         }
         if (died == beside) endSplit();
         died.destroy();
-        died.failure = new String[] {"This page stopped", crashed
-                ? "Something in the page made it fail. Your other tabs are fine."
-                : "Your phone needed the memory for something else. Your other tabs are fine."};
+        died.failure = new String[] {t("This page stopped"), crashed
+                ? t("Something in the page made it fail. Your other tabs are fine.")
+                : t("Your phone needed the memory for something else. Your other tabs are fine.")};
         died.failedUrl = died.url;
         died.checkable = false;
         changed(died);
@@ -907,7 +907,7 @@ public class BrowserActivity extends Activity {
                 askToLeave(tab, target[1]);
                 break;
             case "refused":
-                say("Tidelight doesn't open this kind of address");
+                say(t("Tidelight doesn't open this kind of address"));
                 break;
             default:
                 closePanels();
@@ -1069,7 +1069,7 @@ public class BrowserActivity extends Activity {
 
     private void openAddress() {
         String text = tab.url.equals("about:blank") ? "" : tab.url;
-        EditText field = ui.field("Search or type an address");
+        EditText field = ui.field(t("Search or type an address"));
         field.setText(text);
         open(panels.address(field));
         field.requestFocus();
@@ -1094,7 +1094,7 @@ public class BrowserActivity extends Activity {
         findField.requestFocus();
         findField.post(() -> keyboard().showSoftInput(findField, 0));
         tab.web.setFindListener((at, count, done) -> {
-            if (findField.length() > 0) findCount.setText(count == 0 ? "None" : (at + 1) + " of " + count);
+            if (findField.length() > 0) findCount.setText(count == 0 ? t("None") : (at + 1) + " " + t("of") + " " + count);
         });
     }
 
@@ -1164,7 +1164,7 @@ public class BrowserActivity extends Activity {
             startActivityForResult(intent, FILES);
         } catch (ActivityNotFoundException e) {
             filesWanted = null;
-            say("There is no app to choose files with");
+            say(t("There is no app to choose files with"));
             return false;
         }
         return true;
@@ -1230,19 +1230,19 @@ public class BrowserActivity extends Activity {
         List<String> names = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
         if (link != null && !Core.describe(link)[1].isEmpty()) {
-            names.add("Open in new tab");
+            names.add(t("Open in new tab"));
             actions.add(() -> newTabBehind(link));
             if (App.HAS_PRIVATE && !App.isPrivate) {
-                names.add("Open in private tab");
+                names.add(t("Open in private tab"));
                 actions.add(() -> PrivateActivity.open(this, link));
             }
-            names.add("Copy link");
+            names.add(t("Copy link"));
             actions.add(() -> copy(link));
-            names.add("Share link");
+            names.add(t("Share link"));
             actions.add(() -> share(link));
         }
         if (picture != null && !Core.describe(picture)[1].isEmpty()) {
-            names.add("Save picture");
+            names.add(t("Save picture"));
             actions.add(() -> downloads.offer(pressed, picture, pressed.web == null ? null : pressed.web.getSettings().getUserAgentString(), null, null, 0));
         }
         if (names.isEmpty()) return;
@@ -1254,12 +1254,12 @@ public class BrowserActivity extends Activity {
 
     void copy(String text) {
         ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Link", text));
-        say("Copied");
+        say(t("Copied"));
     }
 
     void share(String url) {
         Intent intent = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url);
-        startActivity(Intent.createChooser(intent, "Share link"));
+        startActivity(Intent.createChooser(intent, t("Share link")));
     }
 
     /** A page or a person wants to open something that belongs to another app. */
@@ -1282,17 +1282,17 @@ public class BrowserActivity extends Activity {
         if (scheme.equals("file") || scheme.equals("content") || scheme.equals("javascript") || getPackageName().equals(intent.getPackage())) return;
         String site = Core.describe(from.url)[1];
         leaving = new AlertDialog.Builder(this)
-                .setTitle("Open another app?")
-                .setMessage((site.isEmpty() ? "This" : site) + " wants to open a link outside Tidelight.")
-                .setPositiveButton("Open", (d, which) -> {
+                .setTitle(t("Open another app?"))
+                .setMessage((site.isEmpty() ? t("This") : site) + " " + t("wants to open a link outside Tidelight."))
+                .setPositiveButton(t("Open"), (d, which) -> {
                     try {
                         startActivity(intent);
                     } catch (ActivityNotFoundException | SecurityException e) {
                         if (fallback[0] != null && Core.classify(fallback[0]).equals("web") && isCurrent(from)) load(fallback[0]);
-                        else say("No app on this phone can open it");
+                        else say(t("No app on this phone can open it"));
                     }
                 })
-                .setNegativeButton("Stay here", null)
+                .setNegativeButton(t("Stay here"), null)
                 .setOnDismissListener(d -> leaving = null)
                 .show();
         if (from.loading && from.web != null && !url.equals(from.web.getUrl())) staysOnPage(from);
@@ -1304,8 +1304,8 @@ public class BrowserActivity extends Activity {
             handler.cancel();
             return;
         }
-        EditText name = ui.field("Name");
-        EditText password = ui.field("Password");
+        EditText name = ui.field(t("Name"));
+        EditText password = ui.field(t("Password"));
         password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         LinearLayout fields = ui.column();
         fields.setPadding(ui.dp(18), ui.dp(10), ui.dp(18), 0);
@@ -1313,13 +1313,13 @@ public class BrowserActivity extends Activity {
         fields.addView(password, Ui.wide(ui.dp(48)));
         boolean[] answered = {false};
         new AlertDialog.Builder(this)
-                .setTitle(host + " asks for a password")
+                .setTitle(host + " " + t("asks for a password"))
                 .setView(fields)
-                .setPositiveButton("Sign in", (d, which) -> {
+                .setPositiveButton(t("Sign in"), (d, which) -> {
                     answered[0] = true;
                     handler.proceed(name.getText().toString(), password.getText().toString());
                 })
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(t("Cancel"), null)
                 .setOnDismissListener(d -> {
                     if (!answered[0]) handler.cancel();
                 })

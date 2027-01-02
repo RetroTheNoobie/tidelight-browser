@@ -68,7 +68,7 @@ final class Panels {
         top.setPadding(ui.dp(18), ui.dp(4), ui.dp(4), 0);
         TextView name = ui.heading(title, 21);
         top.addView(name, Ui.rest(Ui.WRAP));
-        top.addView(ui.button(R.drawable.ic_close, "Close", browser::closePanel), ui.dp(48), ui.dp(48));
+        top.addView(ui.button(R.drawable.ic_close, t("Close"), browser::closePanel), ui.dp(48), ui.dp(48));
         page.addView(top, Ui.wide(ui.dp(56)));
         return page;
     }
@@ -102,7 +102,7 @@ final class Panels {
         String engine = Core.get("engine", "duckduckgo");
         String[] engines = Core.engines();
         for (int i = 0; i + 1 < engines.length; i += 2) {
-            if (engines[i].equals(engine)) page.addView(note("Words are searched with " + engines[i + 1]));
+            if (engines[i].equals(engine)) page.addView(note(t("Words are searched with") + " " + engines[i + 1]));
         }
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         int options = EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI;
@@ -155,9 +155,9 @@ final class Panels {
         });
         LinearLayout bar = ui.bar();
         bar.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(8));
-        bar.addView(ui.button(R.drawable.ic_back, "Cancel", browser::closePanel), ui.dp(48), ui.dp(48));
+        bar.addView(ui.button(R.drawable.ic_back, t("Cancel"), browser::closePanel), ui.dp(48), ui.dp(48));
         bar.addView(field, Ui.rest(ui.dp(48)));
-        bar.addView(ui.button(R.drawable.ic_close, "Clear text", () -> field.setText("")), ui.dp(48), ui.dp(48));
+        bar.addView(ui.button(R.drawable.ic_close, t("Clear text"), () -> field.setText("")), ui.dp(48), ui.dp(48));
         page.addView(bar);
         return page;
     }
@@ -168,7 +168,7 @@ final class Panels {
         LinearLayout back = ui.column();
         back.setGravity(Gravity.BOTTOM);
         back.setBackgroundColor(0x88000000);
-        back.setContentDescription("Close menu");
+        back.setContentDescription(t("Close menu"));
         back.setOnClickListener(v -> browser.closePanel());
         LinearLayout sheet = ui.column();
         sheet.setClickable(true);
@@ -182,42 +182,42 @@ final class Panels {
         if (site) {
             LinearLayout top = ui.bar();
             boolean marked = Core.isBookmarked(tab.url);
-            quick(top, R.drawable.ic_forward, "Forward", browser.canGoForward(), browser::forward);
+            quick(top, R.drawable.ic_forward, t("Forward"), browser.canGoForward(), browser::forward);
             if (!App.isPrivate) {
-                quick(top, marked ? R.drawable.ic_star_on : R.drawable.ic_star, marked ? "Saved" : "Bookmark", true, () -> {
+                quick(top, marked ? R.drawable.ic_star_on : R.drawable.ic_star, marked ? t("Saved") : t("Bookmark"), true, () -> {
                     if (marked) Core.removeBookmark(tab.url);
                     else Core.bookmark(tab.url, tab.title);
                     App.saveSoon();
-                    browser.say(marked ? "Bookmark removed" : "Bookmark added");
+                    browser.say(marked ? t("Bookmark removed") : t("Bookmark added"));
                 });
             }
-            quick(top, R.drawable.ic_share, "Share", true, () -> browser.share(tab.url));
-            quick(top, R.drawable.ic_find, "Find", tab.web != null && tab.failure == null, browser::openFind);
+            quick(top, R.drawable.ic_share, t("Share"), true, () -> browser.share(tab.url));
+            quick(top, R.drawable.ic_find, t("Find"), tab.web != null && tab.failure == null, browser::openFind);
             sheet.addView(top, Ui.wide(ui.dp(68)));
         }
-        entry(sheet, R.drawable.ic_plus, App.isPrivate ? "New private tab" : "New tab", () -> browser.newTab("", 0));
+        entry(sheet, R.drawable.ic_plus, App.isPrivate ? t("New private tab") : t("New tab"), () -> browser.newTab("", 0));
         if (App.isPrivate) {
-            entry(sheet, R.drawable.ic_close, "Close all private tabs", browser::closeAll);
+            entry(sheet, R.drawable.ic_close, t("Close all private tabs"), browser::closeAll);
         } else {
-            entry(sheet, R.drawable.ic_moon, "New private tab", this::openPrivate);
-            entry(sheet, R.drawable.ic_star, "Bookmarks", () -> browser.open(marks.view()));
-            entry(sheet, R.drawable.ic_clock, "History", () -> browser.open(history()));
-            if (TimeMachine.isOn()) entry(sheet, R.drawable.ic_layers, "Time Machine", () -> browser.open(machine.home()));
+            entry(sheet, R.drawable.ic_moon, t("New private tab"), this::openPrivate);
+            entry(sheet, R.drawable.ic_star, t("Bookmarks"), () -> browser.open(marks.view()));
+            entry(sheet, R.drawable.ic_clock, t("History"), () -> browser.open(history()));
+            if (TimeMachine.isOn()) entry(sheet, R.drawable.ic_layers, t("Time Machine"), () -> browser.open(machine.home()));
         }
-        entry(sheet, R.drawable.ic_download, "Downloads", browser.downloads::open);
+        entry(sheet, R.drawable.ic_download, t("Downloads"), browser.downloads::open);
         if (!App.isPrivate && site && Vault.exists()) entry(sheet, R.drawable.ic_key, t("Fill in"), () -> vault.openFor(tab));
         if (site) {
-            sheet.addView(ui.toggle(R.drawable.ic_desktop, "Desktop site", null, tab.desktop, on -> {
+            sheet.addView(ui.toggle(R.drawable.ic_desktop, t("Desktop site"), null, tab.desktop, on -> {
                 browser.closePanels();
                 browser.setDesktop(on);
             }));
             if (!App.isPrivate && !Core.get("block", "1").equals("0")) {
                 int count = tab.blocked.get();
-                String note = count == 0 ? "Nothing blocked on this page" : count + " blocked on this page";
+                String note = count == 0 ? t("Nothing blocked on this page") : count + " " + t("blocked on this page");
                 for (Core.BlockList list : Core.lists()) {
-                    if (list.used && !list.here && !list.reason.isEmpty()) note += ". " + list.name + " is missing: " + Options.why(list.reason);
+                    if (list.used && !list.here && !list.reason.isEmpty()) note += ". " + list.name + " " + t("is missing:") + " " + Options.why(list.reason);
                 }
-                sheet.addView(ui.toggle(R.drawable.ic_shield, "Block ads on this site", note, !Core.siteAllowed(tab.url), on -> {
+                sheet.addView(ui.toggle(R.drawable.ic_shield, t("Block ads on this site"), note, !Core.siteAllowed(tab.url), on -> {
                     Core.setSiteAllowed(tab.url, !on);
                     App.saveSoon();
                     browser.applyScripts();
@@ -226,8 +226,8 @@ final class Panels {
                 }));
             }
         }
-        if (site && !App.isPrivate) entry(sheet, R.drawable.ic_globe, "This site", () -> browser.open(options.site(tab)));
-        if (!App.isPrivate) entry(sheet, R.drawable.ic_sliders, "Settings", () -> browser.open(options.settings()));
+        if (site && !App.isPrivate) entry(sheet, R.drawable.ic_globe, t("This site"), () -> browser.open(options.site(tab)));
+        if (!App.isPrivate) entry(sheet, R.drawable.ic_sliders, t("Settings"), () -> browser.open(options.settings()));
         ScrollView scroll = new ScrollView(browser);
         scroll.addView(sheet);
         back.addView(scroll, Ui.wide(Ui.WRAP));
@@ -260,7 +260,7 @@ final class Panels {
 
     void openPrivate() {
         if (App.HAS_PRIVATE) PrivateActivity.open(browser, "");
-        else browser.say("Private tabs need Android 9 or newer");
+        else browser.say(t("Private tabs need Android 9 or newer"));
     }
 
     // History
@@ -298,7 +298,7 @@ final class Panels {
         ScrollView scroll = new ScrollView(browser);
         scroll.addView(around);
         AlertDialog dialog = new AlertDialog.Builder(browser).setTitle(title).setView(scroll)
-                .setPositiveButton("Save", null).setNegativeButton("Cancel", null).show();
+                .setPositiveButton(t("Save"), null).setNegativeButton(t("Cancel"), null).show();
         // Set here, because the usual way always closes the window.
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             if (save.now()) dialog.dismiss();
@@ -306,12 +306,12 @@ final class Panels {
     }
 
     View history() {
-        LinearLayout page = page("History");
-        EditText search = ui.field("Search history");
+        LinearLayout page = page(t("History"));
+        EditText search = ui.field(t("Search history"));
         LinearLayout.LayoutParams place = Ui.wide(ui.dp(46));
         place.setMargins(ui.dp(14), 0, ui.dp(14), ui.dp(6));
         page.addView(search, place);
-        TextView nothing = note("Nothing here.");
+        TextView nothing = note(t("Nothing here."));
         page.addView(nothing);
         List<Core.Page> visits = new ArrayList<>();
         ListView list = new ListView(browser);
@@ -338,7 +338,7 @@ final class Panels {
                 CharSequence when = DateUtils.getRelativeDateTimeString(browser, visit.at * 1000, DateUtils.MINUTE_IN_MILLIS, 2 * DateUtils.DAY_IN_MILLIS, 0);
                 LinearLayout row = ui.site(R.drawable.ic_clock, visit.url, visit.title, Core.describe(visit.url)[1] + " · " + when, () -> browser.load(visit.url));
                 row.setPadding(ui.dp(18), ui.dp(7), ui.dp(4), ui.dp(7));
-                row.addView(ui.button(R.drawable.ic_close, "Forget " + visit.title, () -> {
+                row.addView(ui.button(R.drawable.ic_close, t("Forget") + " " + visit.title, () -> {
                     Core.forget(visit);
                     App.saveSoon();
                     visits.remove(visit);
@@ -370,24 +370,24 @@ final class Panels {
         page.addView(list, fill());
         LinearLayout bottom = ui.column();
         bottom.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(12));
-        bottom.addView(ui.action("Clear history", () -> clearHistory(fill)), Ui.wide(ui.dp(48)));
+        bottom.addView(ui.action(t("Clear history"), () -> clearHistory(fill)), Ui.wide(ui.dp(48)));
         page.addView(bottom);
         return page;
     }
 
     void clearHistory(Runnable then) {
-        String[] names = {"The last hour", "The last day", "Everything"};
+        String[] names = {t("The last hour"), t("The last day"), t("Everything")};
         new AlertDialog.Builder(browser)
-                .setTitle("Clear history")
+                .setTitle(t("Clear history"))
                 .setItems(names, (d, which) -> {
                     long now = System.currentTimeMillis() / 1000;
                     Core.clearHistory(which == 0 ? now - 3600 : which == 1 ? now - 86400 : 0);
                     App.saveSoon();
                     if (which == 2) Pictures.forgetAll();
-                    browser.say("History cleared");
+                    browser.say(t("History cleared"));
                     then.run();
                 })
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(t("Cancel"), null)
                 .show();
     }
 
@@ -402,24 +402,24 @@ final class Panels {
     }
 
     View about() {
-        LinearLayout page = page("About & licenses");
+        LinearLayout page = page(t("About & licenses"));
         LinearLayout list = ui.column();
-        list.addView(note("Tidelight " + version() + ", a light browser for Android. It has no accounts, sends no statistics, "
-                + "and keeps your history, bookmarks and tabs on this phone only."));
-        list.addView(ui.row(R.drawable.ic_globe, "Tidelight's page", HOME, () -> open(HOME)));
+        list.addView(note("Tidelight " + version() + t(", a light browser for Android. It has no accounts, sends no statistics, "
+                + "and keeps your history, bookmarks and tabs on this phone only.")));
+        list.addView(ui.row(R.drawable.ic_globe, t("Tidelight's page"), HOME, () -> open(HOME)));
 
-        list.addView(ui.section("Credit"));
-        list.addView(note("Based on ideas and code from Gunwale by Hansolox80 and contributors, used under the MIT License.\n\n"
+        list.addView(ui.section(t("Credit")));
+        list.addView(note(t("Based on ideas and code from Gunwale by Hansolox80 and contributors, used under the MIT License.\n\n"
                 + "Tidelight is an unofficial, separate project. It is not made, checked or endorsed by Gunwale's authors, "
-                + "so please don't report Tidelight problems to them."));
-        list.addView(ui.row(R.drawable.ic_globe, "Gunwale's page", GUNWALE, () -> open(GUNWALE)));
-        list.addView(note("From Gunwale: the way typed text is told apart from addresses, the built-in list of ad and tracker hosts, "
+                + "so please don't report Tidelight problems to them.")));
+        list.addView(ui.row(R.drawable.ic_globe, t("Gunwale's page"), GUNWALE, () -> open(GUNWALE)));
+        list.addView(note(t("From Gunwale: the way typed text is told apart from addresses, the built-in list of ad and tracker hosts, "
                 + "the choice of public lists, the script against ads in YouTube videos, the rules for what Time Machine never keeps, "
-                + "and the list of tracking parts in links, all changed."));
+                + "and the list of tracking parts in links, all changed.")));
 
-        list.addView(ui.section("License of Gunwale"));
+        list.addView(ui.section(t("License of Gunwale")));
         list.addView(legal("gunwale-license.txt"));
-        list.addView(ui.section("Other software in this app"));
+        list.addView(ui.section(t("Other software in this app")));
         list.addView(legal("licenses.txt"));
         page.addView(ui.scroll(list), fill());
         return page;
@@ -444,7 +444,7 @@ final class Panels {
             for (int size; (size = in.read(part)) > 0; ) out.write(part, 0, size);
             return out.toString("UTF-8");
         } catch (IOException e) {
-            return "Also on " + HOME;
+            return t("Also on") + " " + HOME;
         }
     }
 }

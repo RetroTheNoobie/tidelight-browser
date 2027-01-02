@@ -1,0 +1,717 @@
+Bookmark removed
+Bookmark added
+There is no app to choose files with
+Back
+Forward
+Start page
+Not secure
+Fill in
+Reload
+New tab
+Bookmark
+Share
+Menu
+Find in page
+Previous match
+Next match
+Close search
+Search or address
+Address:
+, not secure
+, encrypted
+Stop
+1 tab open
+tabs open
+Go back
+Try again
+Go straight to
+Find out what is wrong
+Opened in a new tab
+This page didn't open
+This workspace has sign-ins of its own, and the Android System WebView of this phone can't keep them apart now. Update it, or turn that off for this workspace.
+This page stopped
+Something in the page made it fail. Your other tabs are fine.
+Your phone needed the memory for something else. Your other tabs are fine.
+Tidelight doesn't open this kind of address
+Search or type an address
+None
+of
+Open in new tab
+Open in private tab
+Copy link
+Share link
+Save picture
+Copied
+Open another app?
+This
+wants to open a link outside Tidelight.
+Open
+No app on this phone can open it
+Stay here
+Name
+Password
+asks for a password
+Sign in
+Cancel
+What is wrong?
+Only this site is asked:
+Waits
+Checking…
+This could not be checked.
+No answer in time.
+Not checked
+All of this works now, so the page may open if you try again. If not, the site itself has a problem.
+The steps after this one need it, so the check ends here.
+Your phone is in a network.
+Your phone is in no network. Turn on Wi-Fi or mobile data, and turn off airplane mode.
+The name was not found. It may be mistyped, the site may be gone, or your network doesn't reach the internet.
+The address is a number, so there is no name to look for.
+The name was found:
+The server answers.
+The server refuses the connection. The site may be down for now.
+The server doesn't answer. It may be down, or your network blocks it.
+There is no way to the server from your network.
+This address uses none. Others on the way can read along.
+The certificate belongs to another name. Someone may be pretending to be the site, or it is set up wrong.
+The site proved who it is, and the connection is encrypted.
+The server didn't finish the encryption in time.
+The certificate is not valid at this time. Check the date and time of your phone; if they are right, the site has to renew it.
+The site could not prove who it is: nobody that your phone trusts stands behind its certificate.
+The server and your phone could not agree on an encryption.
+The server broke off the connection.
+Connection of your phone
+Name of the site
+Server of the site
+Encryption
+Downloading
+from
+Download this file?
+Download
+Open when done
+Without this permission files can't be saved
+The download could not start
+This file is too large to be saved from inside a page
+The page did not hand over the file
+Saved in Downloads
+The file could not be written. Is there room on the phone?
+Your files are in the Downloads folder of your phone
+The file is not there any more
+No app on your phone opens this kind of file
+Downloads
+Search downloads
+What you download is listed here. The files are in the Downloads folder of your phone.
+Nothing found
+More for downloads
+Pause all
+Resume all
+Clear finished
+Open the Downloads folder
+Paused
+%s connections
+Pause
+Resume
+More for
+Don't open when done
+Copy the address
+Take out of the list
+Cancel and delete
+Delete the file
+Delete the file?
+Delete
+This phone can't print
+Your home screen does not take icons from apps
+Add to home screen
+Looking…
+Could not find out. Are you connected to the internet?
+You have the newest version
+There is a new version:
+Download it from Tidelight's page and install it over this one. Your tabs, bookmarks and settings stay.
+Open the page
+Not now
+Welcome
+Tidelight is a light browser without accounts and without statistics. What you do stays on this phone. These are the choices that matter most; all of them are in the settings too.
+Theme
+Same as phone
+Light
+Dark
+Looks
+Colors, start page and bar
+Search engine
+Ad and tracker blocking
+Add public lists to block more
+Privacy
+How much websites may find out
+Vault
+Passwords, cards, addresses and texts
+Make Tidelight your main browser
+Links from other apps open here
+Start browsing
+Keyboard shortcuts
+For a keyboard that is connected to your phone. Tap one to change it.
+Off
+Press the new keys now, with Ctrl or Alt.
+As at first
+Close tab
+Open the closed tab again
+Next tab
+Tab before
+Address bar
+History
+New private tab
+Print
+All tabs
+Downloaded
+%s downloads
+The connection broke off
+The server did not answer
+Something went wrong
+The server doesn't allow it. Sign in on the site and try again.
+The server answered with an error
+The server sent something else than what was asked for
+The server wanted to send the file without encryption
+The server keeps sending you around in circles
+Colors
+Light theme
+Dark theme
+Size of lists and bars
+Compact
+Normal
+Roomy
+Dark colors on websites
+Only while Tidelight is dark. Sites with dark colors of their own keep them.
+Dark colors on websites need Android 10.
+Layout
+Calm: a picture and your bookmarks
+Clock: the time and your sites
+Board: clock, notes and sites
+Blank
+A site of yours
+Its address
+Picture
+Light over the water
+Waves
+A photo of yours
+Clock
+Notes
+Kept on this phone, not encrypted
+Bar
+Place
+At the bottom
+At the top
+Button:
+The menu always stays. What has no button is in the menu.
+There is room for %s buttons
+Address
+Tidelight keeps a small copy of it on this phone.
+Choose
+Choose, and blur it
+This picture could not be read
+Accent color, for any theme
+Accent of the theme
+Accent
+in use
+Make a theme
+Starts from the one in use
+Paste a theme
+One line that someone gave you
+Hold a theme to change, copy or delete it.
+Quieter text
+Copy as one line
+Change
+Make one like it
+This is not a theme of Tidelight
+Theme maker
+This is how it looks
+Hard to read:
+contrast
+Everything is easy to read.
+Save and use
+My theme
+Use
+Background
+Cards and fields
+Text
+Lines
+Warnings
+Tabs
+Hue
+Strength
+Brightness
+Bookmarks
+Nothing here yet. Open a site, then tap Menu and Bookmark.
+Hold a bookmark or a folder to change it.
+More for bookmarks
+Bookmarks:
+Folder
+Rename
+Remove the folder, keep its bookmarks
+Delete the folder and its bookmarks
+Rename the folder
+Delete the folder and its bookmarks?
+Move to a folder
+Remove
+Rename bookmark
+No folder
+New folder
+Bookmarks as a file
+Import from another browser
+Export to a file
+This file could not be read
+There are no bookmarks in this file. Choose the HTML file that the other browser exported.
+New:
+Already here:
+Left out, as they are no websites:
+Statistics
+These numbers are made on this phone and sent to nobody. Private tabs are not counted.
+Counted since
+Blocked ads and trackers
+Pages visited
+From your history, which keeps the last 2000 pages. A page counts once a day.
+Most visited sites
+In your list
+Downloaded for them
+Start the numbers again
+Your history and downloads stay
+Today
+In the last 7 days
+In all
+Start the numbers again?
+Only what comes from now on is counted.
+Start again
+Settings
+Browsing
+Your own search engines
+With a keyword in the address bar
+Complete addresses while typing
+From your bookmarks and history, on this phone only
+Page text size
+Small
+Large
+Larger
+Largest
+As on the phone
+Language
+Tabs and energy
+Saving energy now
+Connections for each download
+Privacy and safety
+On, with the built-in list only
+On, with the built-in list and
+public ones
+Strict
+Your own choice
+Standard
+Warn about dangerous sites
+Uses Google Safe Browsing, part of your phone's WebView
+Clear history
+Delete cookies and site data
+Signs you out of websites
+Time Machine
+Look for a new version
+Asks GitHub, only when you tap this
+About & licenses
+Version
+Tap a site to block its ads again
+Close
+Look for default apps in the settings of your phone
+Delete cookies and site data?
+You will be signed out of websites.
+You will be signed out of websites in this workspace.
+Deleted
+Let tabs sleep
+After 5 minutes
+After 10 minutes
+After 15 minutes
+After 30 minutes
+After an hour
+Not by time
+Most pages awake at once
+1, the lightest
+10, for phones with much memory
+A sleeping tab loads again when you open it. Tabs with typed text stay awake.
+Save energy
+When the phone saves energy
+Always
+Never
+Then only one page stays awake, tabs sleep after 5 minutes, and nothing is loaded ahead.
+Load links ahead when you touch them
+Pages of the same site open a little faster and use more data
+Search engines
+Add a search engine
+Type the keyword, a space and your words into the address bar. For the built-in ones put @ before the name, such as “@bing high tide”.
+Keyword
+Address with %s for the words
+The keyword is one word without . : / or @
+Give it a name
+The address starts with https:// and has %s after the site
+Strict: some sites may not work
+What you turned on below
+Connections and links
+Always ask before opening a site without encryption
+Tries https first
+Clean links
+Takes out the parts that only follow you from site to site
+Ask sites not to sell or share your data
+Global Privacy Control
+Ask sites not to track you
+Do Not Track, an older sign that few sites follow
+Don't tell other sites where you come from
+What pages can find out
+Your Android System WebView is too old for these to always work. Update it in the Play Store.
+Make your phone harder to recognize
+Blurs what canvas, sound, graphics and hardware tell about it
+Hide your internet address in calls
+Calls then need the relay of the service, and fail where it has none
+Block 3D graphics (WebGL)
+Maps and games need it
+Block WebGPU
+Block motion sensors and devices
+Block hidden reports when you leave or tap
+Block reading the clipboard and your place
+Sites without these protections
+Tap a site to protect it again
+Privacy protections
+Turn off if the site doesn't work
+As everywhere
+Tiny
+Double
+Text size
+Dark colors
+Always, while Tidelight is dark
+Or save as PDF
+Your styles (CSS)
+In use
+Your script (JavaScript)
+Your styles
+Your script
+For
+They change how the site looks for you.
+It can do everything that you can do on this site, so only use what you wrote or understand. Not in private tabs.
+Save
+This is too long
+no connection to its server
+its server answered with an error
+what came is not a list
+there is no room to save it
+Blocking
+Block ads and trackers
+Public lists
+None, only the built-in list
+Small: ad servers
+Medium: ads and trackers
+Large: also cookie notices and other annoyances
+Hide what is left of ads
+Empty spaces and ads that come from the site itself
+Take ads out of YouTube videos
+Your Android System WebView is too old for this to always work
+My own rules
+For people who know the syntax of uBlock Origin
+Sites where ads are allowed
+Lists in use
+Not here yet
+Checked
+Could not be fetched:
+The last version stays in use.
+It is asked for again in some minutes.
+Fetching the lists…
+Update the lists now
+They are checked once a week
+The lists come from the servers of their authors, which see the internet address of your phone. Tap a list for its page.
+One on each line. ||ads.example^ blocks a server, example.com##.banner hides a part of a site, and @@ in front makes an exception.
+Rules
+The rules could not be saved
+Saved
+Saved, but these do nothing here
+The site was not found. Check the address for typing mistakes, and check that you are connected to the internet.
+The site did not answer. It may be down, or your internet connection may be weak.
+The site keeps sending you around in circles. Deleting cookies in Settings may help.
+Dangerous site
+This site is known for tricks or harmful files, so it was not opened.
+Something went wrong on the way
+This connection is not safe
+The site could not prove who it is, so someone else may be listening or pretending to be it. Tidelight did not open the page. Also check that the date and time of your phone are right.
+No encrypted connection
+This site doesn't seem to offer one. Without it, others on the way can read and change what you see and type. You chose to be asked.
+Open it without encryption
+Words are searched with
+Clear text
+Close menu
+Find
+Close all private tabs
+Desktop site
+Nothing blocked on this page
+blocked on this page
+is missing:
+Block ads on this site
+This site
+Private tabs need Android 9 or newer
+Search history
+Nothing here.
+Forget
+The last hour
+The last day
+Everything
+History cleared
+, a light browser for Android. It has no accounts, sends no statistics, and keeps your history, bookmarks and tabs on this phone only.
+Tidelight's page
+Credit
+Based on ideas and code from Gunwale by Hansolox80 and contributors, used under the MIT License.\n\nTidelight is an unofficial, separate project. It is not made, checked or endorsed by Gunwale's authors, so please don't report Tidelight problems to them.
+Gunwale's page
+From Gunwale: the way typed text is told apart from addresses, the built-in list of ad and tracker hosts, the choice of public lists, the script against ads in YouTube videos, the rules for what Time Machine never keeps, and the list of tracking parts in links, all changed.
+License of Gunwale
+Other software in this app
+Also on
+camera
+microphone
+use your
+and
+know where you are
+This site wants to
+Allow this time
+Don't allow
+Private tab
+When you close your private tabs, their history, cookies and site data are deleted. Files you download stay. Websites and your internet provider can still see your visits.
+Tap the bar below to search or open a site.
+New here?
+The first steps with Tidelight
+Put away
+Private tabs
+Workspaces
+More for tabs
+Search tabs
+Closed lately
+Open again:
+Group
+Name and color
+Take the group apart
+Close its tabs
+asleep
+Current tab:
+Tab:
+Unpin
+Pin
+Sound on
+Mute
+Your Android System WebView is too old for this
+Duplicate
+Move forward
+Move back
+Add to a new group
+Add to group
+Take out of the group
+Show beside the current tab
+Close the other tabs
+Show as a list
+Show with pictures
+Let the other tabs sleep now
+End the split view
+Close all tabs
+Close all tabs?
+Each workspace has tabs and groups of its own. The others take no memory while they are closed.
+Open now
+tap to rename
+There is one with this name already
+Sign-ins of its own
+In this workspace websites don't know who you are in the others
+Sign-ins for each workspace need a newer Android System WebView.
+1 tab
+%s tabs
+Delete this workspace and its tabs?
+New workspace
+First workspace
+Give this workspace sign-ins of its own?
+Use the common sign-ins again?
+You start signed out here, and the pages that are open load again. Cookies and site data are kept apart from now on; history and bookmarks are not.
+Cookies and site data of this workspace are deleted, and the pages that are open load again.
+This did not work. Is there room on the phone?
+Saved in the Time Machine
+Nothing changed since the last copy
+Not saved, because there is typed text on the page
+Pages to sign in or to pay are never saved
+This site is on your list of sites that are never saved
+The Time Machine is off
+There is no page to save
+The page could not be saved
+Save pages
+Smart: pages where you stay for a while
+Only sites that you watch
+Only when you ask
+Keeps copies of pages on this phone, to read without internet and to see what changed. Private tabs, typed text, and pages to sign in or pay are never saved.
+Save this page now
+Saved sites
+1 copy
+%s copies
+More
+Tabs of another day
+Sites to watch
+Sites that are never saved
+Room for copies
+Delete all copies
+In use:
+One site on each line, such as example.com
+Delete all copies?
+The tabs of other days go too.
+Some files could not be deleted
+Nothing here yet. Days are kept while the Time Machine is on.
+Open all tabs of this day
+Delete this copy
+Delete all of this site
+Page
+Links
+Compare
+There is no other copy of this page yet
+Compare with
+Open the page of today?
+This copy can't be opened
+What changed
+Appearance
+1 line the same
+%s lines the same
+Added:
+Removed:
+The text is the same.
+Divider between old and new
+Old
+New
+A screen lock is needed
+The vault is opened with the screen lock of your phone. Set a PIN, pattern or password in the settings of Android first.
+The key of your vault is gone. Android deletes it when the screen lock is turned off. Nobody can open this vault any more, also not you.
+The file of the vault can't be read.
+The vault does not open
+Delete the vault
+Open your vault
+The vault is still closed
+The vault could not be saved
+Make a vault?
+It keeps passwords, cards, addresses and texts on this phone only, encrypted, behind your screen lock.\n\nThere is no copy anywhere. If you turn the screen lock off, delete Tidelight or lose the phone, everything in it is lost. Export your passwords if you need a copy.
+Make it
+None yet
+Options
+Offer to save passwords
+When you signed in on a website
+Import passwords
+From a CSV file of another browser
+Export passwords
+As a CSV file that anyone can read
+Close the vault now
+It closes by itself 5 minutes after you used it, and 1 minute after you left Tidelight. Security codes of cards are never kept.
+Search
+Add
+Show
+Hide
+Tap a line to copy it. A minute later it is taken out of the clipboard.
+Delete this from the vault?
+Title, if you like
+Make a strong password
+The security code on the card is not kept: type it yourself when you pay.
+Passwords are only kept for sites that start with https://
+The password is missing
+This is not the number of a card
+The month is a number from 1 to 12
+The year is not right
+This could not be saved
+copied
+Delete the vault?
+All passwords, cards, addresses and texts in it are lost for ever.
+Delete everything in it
+The vault is deleted
+Export passwords?
+The file is NOT encrypted. Every app and person that gets it can read all your passwords. Delete it as soon as you don't need it.
+Export
+Exported to your Downloads folder
+The file could not be written
+This is not a file with passwords
+Passwords imported
+Already there:
+Left out, as they are not for an https site:
+The file is not encrypted. Delete it now if you don't need it.
+This page is not encrypted, so nothing is filled in here.
+Password of this site
+No password is kept for exactly this site.
+Card, without its security code
+Open the vault
+The page has changed. Nothing was filled in.
+Not filled in: this form would send it without encryption
+There is no field for it on this page
+Save this password?
+Never here
+This password was already saved
+Password saved
+New password saved
+Passwords
+Cards
+Addresses
+Texts
+Site address
+User name
+Note
+Name on the card
+Card number
+Month it ends
+Year it ends
+Full name
+Company
+Street and number
+Postcode
+City
+Region
+Country
+Phone
+Email
+Your data
+Kept on this phone only
+Import and export
+Customization as a file
+Themes, looks, rules and settings
+Delete browsing data
+History, cookies, cache and the list of downloads
+Reset
+The settings, or everything
+Saved in Downloads:
+For a new phone, or to give your looks to someone. In the file: your themes, the look of Tidelight, your search engines and blocking rules, text size, dark colors and styles for single sites, and the plain settings.
+Never in the file: history, bookmarks, tabs, notes, passwords, your start address, your photo, and scripts for sites. But it names the sites for which you chose something.
+Into the Downloads folder
+Import
+Shows what is in the file before anything changes
+This file can't be used
+It is no customization of Tidelight, it is damaged, or a newer version made it. Nothing was changed.
+Use this customization?
+Use it
+The customization is in use
+Nothing was changed, the file could not be used
+Settings:
+Themes:
+Search engines:
+Blocking rules:
+Of these, rules that allow something:
+Searches will go to:
+Looks for sites:
+Settings of the same name are replaced. Everything else stays.
+Left out, because Tidelight doesn't know it or it would make browsing less safe:
+From what time
+Also all tabs that you closed
+Cookies and site data
+Signs you out of websites, in all workspaces
+Always all of them: Android's WebView can't delete them by time.
+Cache
+Parts of pages kept to load faster
+Always all of it: Android's WebView can't delete it by time.
+List of downloads
+Unfinished downloads are canceled. The files you downloaded stay.
+Open tabs and bookmarks stay. Pages that you saved in the Time Machine are deleted there.
+Nothing is chosen
+Delete this?
+Reset the settings
+Keeps bookmarks, history, tabs and notes
+Delete everything
+As if Tidelight had just been installed
+Files that you downloaded always stay on your phone.
+Reset the settings?
+All settings become as they were at first. Your own themes, search engines, blocking rules, and what you chose for single sites are deleted too; you can export them before. Bookmarks, history, tabs, notes, the vault, cookies and saved pages stay.
+Delete everything?
+The vault with your passwords, tabs, bookmarks, history, notes, settings, saved pages, cookies and site data: Tidelight deletes all that it keeps, and closes. Unfinished downloads are canceled. Files that you downloaded stay on your phone.
+Go on
+Really everything?
+This can't be undone. Your bookmarks are gone too, unless you exported them.
+Your phone didn't allow it. Use “Clear storage” on this page of Android.
+The last week
