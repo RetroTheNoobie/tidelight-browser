@@ -182,7 +182,7 @@ struct Row<Side: View>: View {
                     if let icon { Image(systemName: icon).font(.system(size: 17)).foregroundColor(look.quiet).frame(width: 24) }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title).font(.system(size: 16)).foregroundColor(look.text).lineLimit(1)
-                        if let note { Text(note).font(.system(size: 13)).foregroundColor(look.quiet).lineLimit(2) }
+                        if let note { Text(note).font(.system(size: 13)).foregroundColor(look.quiet).lineLimit(2).multilineTextAlignment(.leading) }
                     }
                     Spacer(minLength: 0)
                 }.contentShape(Rectangle())

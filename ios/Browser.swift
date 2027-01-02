@@ -266,6 +266,8 @@ final class Tab: NSObject, ObservableObject, Identifiable {
     var used = 0
     private var watching = Set<AnyCancellable>()
     private var visited = ""
+    /// The page being opened, known before it has an answer. WebKit goes back to the old address before it says that one failed.
+    private var opening = ""
     private var browser: Browser { .main }
 
     init(_ id: UInt64, _ url: String, _ title: String, _ parent: UInt64, _ desktop: Bool, _ isPrivate: Bool) {
@@ -361,8 +363,11 @@ final class Tab: NSObject, ObservableObject, Identifiable {
         browser.rest(Browser.awake)
     }
 
+    /// The page that is really there. After a failure `web.url` may still be the address that failed.
+    private var shown: String? { web?.backForwardList.currentItem?.url.absoluteString }
+
     func back() {
-        if failure != nil, let shown = web?.url?.absoluteString, shown != failedUrl, shown != "about:blank" {
+        if failure != nil, let shown, shown != failedUrl, shown != "about:blank" {
             // The failed page never replaced the one before it.
             failure = nil
             url = shown
@@ -409,7 +414,7 @@ final class Tab: NSObject, ObservableObject, Identifiable {
 
     /// What was opening turned out to be no page, but a download or something for another app.
     fileprivate func staysOnPage() {
-        if let shown = web?.url?.absoluteString, shown != "about:blank", web?.backForwardList.currentItem != nil {
+        if let shown, shown != "about:blank" {
             url = shown
             title = web?.title ?? ""
             changed()
@@ -426,6 +431,7 @@ extension Tab: WKNavigationDelegate {
         if action.shouldPerformDownload { return decisionHandler(.download, preferences) }
         switch Core.classify(address) {
         case "web":
+            if main { opening = address }
             // 3 is "allow" without handing the link to another app, which Tidelight only does after a question.
             let inside = WKNavigationActionPolicy(rawValue: WKNavigationActionPolicy.allow.rawValue + 2) ?? .allow
             decisionHandler(action.navigationType == .linkActivated && address.hasPrefix("http") ? inside : .allow, preferences)
@@ -464,7 +470,7 @@ extension Tab: WKNavigationDelegate {
         if e.domain == NSURLErrorDomain && e.code == NSURLErrorCancelled { return }
         // The download or other app took over.
         if e.domain == "WebKitErrorDomain" { return e.code == 102 ? staysOnPage() : () }
-        let address = e.userInfo[NSURLErrorFailingURLStringErrorKey] as? String ?? url
+        let address = (e.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.absoluteString ?? (opening.isEmpty ? url : opening)
         switch e.code {
         case NSURLErrorClientCertificateRequired ... NSURLErrorSecureConnectionFailed:
             fail(address, "This connection is not safe", "The site could not prove who it is, so someone else may be listening or pretending to be it. Tidelight did not open the page. Also check that the date and time of your phone are right.")

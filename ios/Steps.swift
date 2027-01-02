@@ -45,6 +45,7 @@ import WebKit
 
         b.go("https://expired.badssl.com/"); await loaded(); await rest(1)
         check("bad certificate refused", b.tab?.failure?.title == "This connection is not safe", b.tab?.failure ?? "opened")
+        check("names the unsafe site", b.tab?.host == "expired.badssl.com" && b.tab?.failedUrl == "https://expired.badssl.com/", b.tab?.url)
         await shot("unsafe")
         b.tab?.back(); await loaded()
         check("back from it", b.tab?.url == "https://example.com/" && b.tab?.failure == nil, b.tab?.url)
@@ -89,7 +90,13 @@ import WebKit
         let before = b.tabs[0]; b.select(before); await loaded()
         check("sleeping tab wakes with its past", before.url == "https://example.com/" && before.web?.canGoBack == true, before.url)
         b.select(b.tabs[2]); await loaded(); await shot("wikipedia")
-        b.panel = .tabs; await shot("tabs"); b.panel = nil; await rest(1)
+        // The first list opened after a change of tabs, and once more.
+        for n in 1 ... 2 {
+            b.panel = .tabs; await rest(2)
+            check("tab list opens \(n)", Ask.top?.presentingViewController != nil && b.panel == .tabs, b.panel?.rawValue ?? "no panel")
+            await shot("tabs\(n)"); b.panel = nil; await rest(1.5)
+            check("tab list closes \(n)", Ask.top?.presentingViewController == nil)
+        }
         b.panel = .menu; await shot("menu"); b.panel = nil; await rest(1)
         b.panel = .history; await shot("history"); b.panel = nil; await rest(1)
         b.panel = .about; await shot("about"); b.panel = nil; await rest(1)
