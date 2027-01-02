@@ -235,9 +235,17 @@ def light_pixel():
     return min(raw[start:start + 3]) > 200
 
 
-def type_address(text):
+def address_bar():
+    """The written address, as the middle of the whole field can be the key of the vault."""
     items = screen()
-    tap_at(find('Address: ', items) or find('Search or address', items) or wait('Search or address'))
+    for i, item in enumerate(items[:-1]):
+        if (item[1] or '').startswith('Address: '):
+            return next((each for each in items[i + 1:i + 4] if each[0]), item)
+    return find('Search or address', items) or wait('Search or address')
+
+
+def type_address(text):
+    tap_at(address_bar())
     for _ in range(4):
         time.sleep(1)
         items = screen()
@@ -245,7 +253,7 @@ def type_address(text):
             break
         # The tap came while a panel was still closing.
         print('   taps the address again', flush=True)
-        tap_at(find('Address: ', items) or wait('Search or address'))
+        tap_at(address_bar())
     wait('Clear text')
     shell("input text '%s'" % text.replace(' ', '%s'))
     time.sleep(0.5)

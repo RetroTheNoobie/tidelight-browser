@@ -41,7 +41,7 @@ rust aarch64-linux-android aarch64-linux-android arm64-v8a
 rust armv7-linux-androideabi armv7a-linux-androideabi armeabi-v7a
 rust x86_64-linux-android x86_64-linux-android x86_64
 
-cp android/assets/licenses.txt build/assets/
+cp -r android/assets/. build/assets/
 cp licenses/GUNWALE-LICENSE.txt build/assets/gunwale-license.txt
 "$bt/aapt2" compile --dir android/res -o build/res.zip
 "$bt/aapt2" link -I "$jar" --manifest android/AndroidManifest.xml -A build/assets --java build/gen \
@@ -55,4 +55,10 @@ cp build/base.apk build/app.apk
 (cd build/apk && zip -q ../app.apk classes.dex && zip -q -0 -r ../app.apk lib)
 "$bt/zipalign" -f -P 16 4 build/app.apk dist/unsigned.apk
 "$bt/zipalign" -c -P 16 4 dist/unsigned.apk
+# A file that is missing in the app would only be noticed by the person who needs it.
+inside="$(unzip -Z1 dist/unsigned.apk)"
+(cd build/assets && find . -type f) | while read -r file; do
+  grep -qxF "assets/${file#./}" <<< "$inside" || { echo "${file#./} is not in the APK"; exit 1; }
+done
+grep -qx assets/words/de.txt <<< "$inside"
 ls -l dist/unsigned.apk
