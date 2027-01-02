@@ -171,6 +171,10 @@ final class Pages {
         return answer;
     }
 
+    static String afterScheme(String url) {
+        return url.substring(url.indexOf(':') + 1);
+    }
+
     private static final class Client extends WebViewClient {
         private final BrowserActivity browser;
         private final Tab tab;
@@ -235,7 +239,8 @@ final class Pages {
             // Once more: the first time may have been too early for the page.
             run(view, Core.hideOn(url));
             hideNames(view);
-            if (tab.failure == null || url.equals(tab.failedUrl)) return;
+            // The engine's own error page comes under https, also when the warning is about the http address.
+            if (tab.failure == null || afterScheme(url).equals(afterScheme(tab.failedUrl))) return;
             tab.failure = null;
             browser.changed(tab);
         }
@@ -326,10 +331,6 @@ final class Pages {
             tab.checkable = true;
             // Without the scheme, because the engine itself may have changed http to https.
             if (afterScheme(error.getUrl()).equals(afterScheme(opening))) notSafe(error.getUrl());
-        }
-
-        private String afterScheme(String url) {
-            return url.substring(url.indexOf(':') + 1);
         }
 
         /** A site that Tidelight wanted over https and that only works without. */

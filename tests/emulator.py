@@ -734,6 +734,8 @@ def protection(apk):
     type_address(SITE + '/probe')
     wait('No encrypted connection', 60)
     shot('no-encryption')
+    time.sleep(3)
+    absent('Webpage not available')
     tap('Open it without encryption')
     wait_title('Cores 4 gpc true motion undefined')
     menu('This site')
@@ -1126,7 +1128,7 @@ def looks(apk):
     assert menu_at[4] < 150, menu_at
     shot('bar-on-top')
     tap('New tab')
-    wait('Notes')
+    wait('buyrope')
     back() if not find('Lighthouse page', screen()) else None
     tap('Lighthouse page')
 

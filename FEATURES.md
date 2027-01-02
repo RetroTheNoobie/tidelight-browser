@@ -15,7 +15,7 @@ Tidelight for Android stands. Names of features describe them; looks, texts and 
 | 1 Blocking | Weekly updates with ETag for each list | done | While the browser is open |
 | 1 Blocking | Which list didn't come, and why; tried again sooner | done | In the settings and in the menu of a page |
 | 1 Blocking | Ads inside YouTube videos | done | Tested against a stand-in, not with real YouTube ads, which a test server does not get reliably |
-| 1 Blocking | Clean target of ad and tracker redirects on the error page | to do |  |
+| 1 Blocking | Clean target of ad and tracker redirects on the error page | done | A link that goes straight to the site behind it |
 | 2 Time Machine | Off until turned on; smart, watched sites, only when asked | done | Smart saves a page where the person stays for 15 seconds, watched sites after 4 |
 | 2 Time Machine | Copies of each site by date, each part kept once, compressed | done | SHA-256, deflate |
 | 2 Time Machine | Offline reading without scripts | done | From a web archive, scripts off and network off |
@@ -57,22 +57,22 @@ Tidelight for Android stands. Names of features describe them; looks, texts and 
 | 7 Looks | Dark colors on websites | done | Needs Android 10; only while Tidelight is dark |
 | 7 Looks | CSS and JS per site | done | Not in private tabs. Scripts run in the page itself |
 | 7 Looks | Toolbar with buttons to choose | done | Up to four and the menu, at the top or the bottom |
-| 8 Extras | Local statistics | to do |  |
-| 8 Extras | Error page with network diagnostics | to do |  |
-| 8 Extras | Profiles | to do |  |
-| 8 Extras | Sites as apps (home-screen shortcuts) | to do |  |
-| 8 Extras | Languages | to do |  |
-| 8 Extras | Export and import of the customization | to do |  |
-| 8 Extras | Bookmark folders, HTML import and export | to do |  |
-| 8 Extras | Print | to do |  |
-| 8 Extras | Shortcuts of a real keyboard, changeable | to do |  |
-| 8 Extras | Update check | to do |  |
-| 8 Extras | Reset settings, delete browsing data by time, factory reset | to do |  |
-| 8 Extras | Welcome page | to do |  |
-| 9 Vault | Encrypted vault for passwords, cards without CVV, addresses, documents | to do |  |
-| 9 Vault | Save, update and fill in on the exact origin | to do |  |
-| 9 Vault | CSV import and export | to do |  |
-| 9 Vault | Unlock with the screen lock of the phone, closes by itself | to do |  |
+| 8 Extras | Local statistics | done | Pages, sites, blocked requests and downloads. Never private tabs |
+| 8 Extras | Error page with network diagnostics | done | Network, name, server and encryption, one after another. Only the failed site is asked |
+| 8 Extras | Profiles | done | As sign-ins of their own for each workspace: cookies and site data are apart, history and bookmarks are shared. Needs a recent WebView |
+| 8 Extras | Sites as apps (home-screen shortcuts) | done | An icon that opens the site in Tidelight, not in a window of its own. Needs Android 8 |
+| 8 Extras | Languages | done | English, German and Spanish |
+| 8 Extras | Export and import of the customization | done | One file with a fixed list of what may be in it. Scripts for sites and everything personal stay out |
+| 8 Extras | Bookmark folders, HTML import and export | done | Folders in folders are written "A / B" |
+| 8 Extras | Print | done | Or save as PDF, with Android's own window |
+| 8 Extras | Shortcuts of a real keyboard, changeable | done |  |
+| 8 Extras | Update check | done | Only when tapped. It opens the download page and installs nothing by itself |
+| 8 Extras | Reset settings, delete browsing data by time, factory reset | done | WebView can only delete all cookies and the whole cache, not by time |
+| 8 Extras | Welcome page | done | Offered on the start page, never in the way |
+| 9 Vault | Encrypted vault for passwords, cards without CVV, addresses, documents | done | AES-256-GCM, the key is held by Android Keystore. Texts instead of files as documents |
+| 9 Vault | Save, update and fill in on the exact origin | done | Never on http, in frames, in hidden fields, in private tabs, or into a form that sends to http |
+| 9 Vault | CSV import and export | done | Passwords only |
+| 9 Vault | Unlock with the screen lock of the phone, closes by itself | done | After 5 minutes without use, or 1 minute after leaving. Turning the screen lock off destroys the key, and the app says so before |
 | Not here | Frameless title bar, window controls, Aero Snap, window color sync | does not apply | Phones have no windows with title bars |
 | Not here | Tabs moved between windows | does not apply | One window |
 | Not here | Hover cards, address of the link under the pointer, middle click, mouse side buttons | does not apply | They need a mouse. Holding a link shows its address |

@@ -9,28 +9,29 @@
 
 There are no automatic updates. To get a newer version, download and install it the same way; your tabs and bookmarks stay.
 
-## What works
+## New in 0.2.0
 
-- Tabs that come back after a restart, and that sleep when not used to save memory
-- One bar for addresses and searches, with six search engines (DuckDuckGo at first, change it in Settings)
-- Back, forward, reload, stop, find in page, share, desktop site
-- Bookmarks, history with search and clearing
-- Downloads, sending files to websites, fullscreen video
-- Blocking of well-known ad and tracking hosts, with an off switch for everything or for one site
-- Private tabs whose history, cookies and site data are deleted when they close (Android 9 or newer)
-- Light and dark theme
-- Sites with a bad certificate never open, `http` sites are marked as not secure, and camera, microphone, location and other apps are only reached after a question
+- Public block lists, hiding of leftover ads, your own rules, and a script against ads in YouTube videos
+- Time Machine: copies of pages to read offline and compare (off at first)
+- https first, cleaned links, protection against recognizing your phone
+- Address completion, and your own search engines with keywords
+- Tab groups, tab search, workspaces, split view, pictures of tabs
+- Downloads in parts with pause and resume
+- Themes, a theme maker, start page layouts, dark websites, styles and scripts for single sites
+- An encrypted vault for passwords, cards, addresses and texts, behind your screen lock
+- Bookmark folders, statistics, connection checks, print, keyboard shortcuts, export and import
+- German and Spanish
 
-No accounts and no statistics.
+Updating from 0.1.0 keeps your tabs, bookmarks, history and settings.
 
 ## Known gaps
 
-- The blocking list is small. Some ads still show, also inside YouTube videos.
-- After a restart each tab opens its last page, without the pages before it.
-- Files that a page makes by itself (`blob:` and `data:` links) can't be saved yet.
-- No saved passwords of its own, no extensions, no sync, English only.
+- **The vault has no copy anywhere.** Turning off your screen lock, deleting the app or losing the phone destroys it. Export your passwords if you need a copy.
+- Ads in real YouTube videos could not be tested, only a stand-in.
+- Sites on the home screen open inside Tidelight, not as windows of their own.
+- No extensions and no sync.
 - Some sites may not let you sign in, because cookies of other sites are blocked.
-- Tested on emulators with Android 14 and, more briefly, Android 7. Not yet on a real phone.
+- Tested on emulators with Android 14 and, more briefly, Android 7.
 
 ## Credit
 

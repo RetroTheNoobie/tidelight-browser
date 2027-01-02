@@ -922,7 +922,7 @@ public class BrowserActivity extends Activity {
     private boolean goBack() {
         if (tab.failure != null && tab.web != null) {
             String shown = tab.web.getUrl();
-            if (shown != null && !shown.equals(tab.failedUrl) && !shown.equals("about:blank")) {
+            if (shown != null && !Pages.afterScheme(shown).equals(Pages.afterScheme(tab.failedUrl)) && !shown.equals("about:blank")) {
                 // The failed page never replaced the one before it.
                 tab.failure = null;
                 tab.url = shown;
