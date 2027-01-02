@@ -29,6 +29,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.net.URISyntaxException;
@@ -128,6 +129,7 @@ public class BrowserActivity extends Activity {
     protected void onStart() {
         super.onStart();
         App.wipePrivateIfClosed(this);
+        Lists.opened(this);
         // Closed private tabs need a moment to end.
         new Handler(Looper.getMainLooper()).postDelayed(() -> App.wipePrivateIfClosed(getApplicationContext()), 2000);
     }
@@ -144,6 +146,12 @@ public class BrowserActivity extends Activity {
         if (tab != null && tab.web != null) tab.web.onPause();
         CookieManager.getInstance().flush();
         App.saveNow();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        Lists.closed();
     }
 
     @Override
@@ -614,6 +622,10 @@ public class BrowserActivity extends Activity {
         for (Tab each : tabs.values()) if (each.web != null) Pages.applySettings(each.web);
     }
 
+    void applyScripts() {
+        for (Tab each : tabs.values()) if (each.web != null) Pages.applyScripts(each.web, each);
+    }
+
     @Override
     public void onBackPressed() {
         if (fullscreen != null) leaveFullscreen();
@@ -633,11 +645,28 @@ public class BrowserActivity extends Activity {
         window.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
     }
 
-    /** Shows a panel again after something in it changed. */
+    /** Shows a panel again after something in it changed, at the same place. */
     void replace(View panel) {
-        if (!openPanels.isEmpty()) panelHolder.removeView(openPanels.pop());
+        if (!openPanels.isEmpty()) {
+            View old = openPanels.pop();
+            panelHolder.removeView(old);
+            ScrollView from = scrollIn(old);
+            ScrollView to = scrollIn(panel);
+            if (from != null && to != null) to.post(() -> to.scrollTo(0, from.getScrollY()));
+        }
         openPanels.push(panel);
         panelHolder.addView(panel, Ui.FILL, Ui.FILL);
+    }
+
+    private static ScrollView scrollIn(View view) {
+        if (view instanceof ScrollView) return (ScrollView) view;
+        if (view instanceof ViewGroup) {
+            for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
+                ScrollView found = scrollIn(((ViewGroup) view).getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     void closePanel() {

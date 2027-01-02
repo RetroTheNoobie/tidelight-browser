@@ -2,6 +2,8 @@ package io.github.retrothenoobie.tidelight;
 
 import android.os.Bundle;
 import android.webkit.WebView;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** A tab while the app runs. The core keeps the list; this holds the live page, if there is one. */
@@ -18,6 +20,10 @@ final class Tab {
     boolean desktop;
     boolean loading;
     int progress;
+    /** Takes the scripts for the start of pages away. */
+    Runnable startScripts;
+    /** Classes and ids of the page that the lists were asked about already. */
+    final Set<String> names = new HashSet<>();
     final AtomicInteger blocked = new AtomicInteger();
     /** Title and text of what went wrong, or null. */
     String[] failure;
@@ -47,6 +53,7 @@ final class Tab {
         WebView old = web;
         web = null;
         loading = false;
+        startScripts = null;
         old.stopLoading();
         old.setWebChromeClient(null);
         old.setDownloadListener(null);

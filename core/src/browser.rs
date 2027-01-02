@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 
 use crate::address::{self, host_of};
 use crate::blocker::{is_allowed, site_of, Blocker};
-use crate::store;
+use crate::lists::{self, States};
+use crate::{filters, scripts, store};
 
 const HISTORY_LIMIT: usize = 2000;
 const DAY: i64 = 24 * 60 * 60;
@@ -39,6 +40,7 @@ struct Dirty {
     bookmarks: bool,
     history: bool,
     settings: bool,
+    lists: bool,
 }
 
 pub struct Browser {
@@ -55,6 +57,7 @@ pub struct Browser {
     settings: BTreeMap<String, String>,
     allowed: BTreeSet<String>,
     blocker: Blocker,
+    lists: States,
     dirty: Dirty,
 }
 
@@ -84,6 +87,7 @@ impl Browser {
             settings: BTreeMap::new(),
             allowed: BTreeSet::new(),
             blocker: Blocker::new(),
+            lists: States::new(),
             dirty: Dirty::default(),
         };
         browser.reload_settings();
@@ -109,6 +113,7 @@ impl Browser {
                 _ => {}
             }
         }
+        self.lists = lists::from_records(store::load(&self.file("lists.txt")));
         self.bookmarks = store::load(&self.file("bookmarks.txt"))
             .into_iter()
             .filter_map(|r| <[String; 2]>::try_from(r).ok())
@@ -184,6 +189,10 @@ impl Browser {
             let allow = self.allowed.iter().map(|site| vec!["allow", site.as_str()]);
             files.push((self.file("settings.txt"), store::encode(set.chain(allow))));
         }
+        if dirty.lists {
+            let records = lists::records(&self.lists);
+            files.push((self.file("lists.txt"), store::encode(records.iter().map(|r| r.iter().map(String::as_str)))));
+        }
         Some(Pending { files, dirty })
     }
 
@@ -193,6 +202,7 @@ impl Browser {
         self.dirty.bookmarks |= pending.dirty.bookmarks;
         self.dirty.history |= pending.dirty.history;
         self.dirty.settings |= pending.dirty.settings;
+        self.dirty.lists |= pending.dirty.lists;
     }
 
     // Tabs
@@ -405,6 +415,120 @@ impl Browser {
             self.allowed.retain(|a| !address::is_under(&site, a));
         }
         self.dirty.settings = true;
+    }
+
+    /// Whether blocking works on a page at all.
+    pub fn blocks_on(&self, page: &str) -> bool {
+        self.get("block") != "0" && !self.site_allowed(page)
+    }
+
+    /// Whether the built-in hosts cover a request.
+    pub fn blocks_host(&self, page: &str, request: &str) -> bool {
+        self.blocker.blocks(page, request, &self.allowed)
+    }
+
+    /// The script for the start of every page.
+    pub fn start_script(&self) -> String {
+        if self.get("block") == "0" || self.get("videoads") == "0" {
+            return String::new();
+        }
+        scripts::youtube(self.allowed_sites())
+    }
+
+    // Public lists and own rules
+
+    fn lists_dir(&self) -> PathBuf {
+        self.dir.join("lists")
+    }
+
+    /// The files with the rules in use.
+    pub fn rule_files(&self) -> Vec<PathBuf> {
+        if self.get("block") == "0" {
+            return Vec::new();
+        }
+        let of_lists = lists::of_size(lists::size(self.get("lists"))).map(|s| self.lists_dir().join(s.id));
+        of_lists.chain([self.file("rules.txt")]).collect()
+    }
+
+    pub fn rules(&self) -> String {
+        std::fs::read_to_string(self.file("rules.txt")).unwrap_or_default()
+    }
+
+    /// Keeps the person's own rules, and says which lines do nothing; `None` if they can't be written.
+    pub fn set_rules(&self, text: &str) -> Option<Vec<String>> {
+        if self.private || store::save(&self.file("rules.txt"), text).is_err() {
+            return None;
+        }
+        let lines = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('!'));
+        Some(lines.filter(|l| !filters::is_usable(l)).map(str::to_string).collect())
+    }
+
+    /// Each list as `(source, in use, its file is there, what is known)`.
+    pub fn lists(&self) -> Vec<(&'static lists::Source, bool, bool, lists::State)> {
+        let size = lists::size(self.get("lists"));
+        let of = |s: &'static lists::Source| {
+            (s, s.size <= size, self.lists_dir().join(s.id).exists(), self.lists.get(s.id).cloned().unwrap_or_default())
+        };
+        lists::SOURCES.iter().map(of).collect()
+    }
+
+    /// Seconds until the next list is due, and the lists that are due now with the mark of their last version.
+    pub fn lists_due(&self, now: i64) -> Option<(i64, Vec<(&'static lists::Source, String)>)> {
+        if self.private || self.get("block") == "0" {
+            return None;
+        }
+        let mut next = None;
+        let mut due = Vec::new();
+        for (source, used, there, state) in self.lists() {
+            if !used {
+                continue;
+            }
+            // A file that somebody removed is asked for again at once, unless the last try failed.
+            let wait = if there || state.failures > 0 { lists::due_in(self.lists.get(source.id), now) } else { 0 };
+            if wait == 0 {
+                due.push((source, if there { state.tag } else { String::new() }));
+            }
+            next = Some(next.map_or(wait, |n: i64| n.min(wait)));
+        }
+        next.map(|n| (n, due))
+    }
+
+    /// What came for a list: the status of the server (0 if nobody answered), its mark, and the cleaned
+    /// text. Returns the reason if it can't be used; the last version then stays.
+    pub fn list_arrived(&mut self, id: &str, status: u32, tag: &str, text: Option<&str>, now: i64) -> &'static str {
+        let reason = match (status, text) {
+            (0, _) => "connection",
+            (304, _) => "",
+            (200, Some(text)) => {
+                let _ = std::fs::create_dir_all(self.lists_dir());
+                if store::save(&self.lists_dir().join(id), text).is_ok() { "" } else { "storage" }
+            }
+            (200, None) => "content",
+            _ => "server",
+        };
+        let state = self.lists.entry(id.to_string()).or_default();
+        state.tried = now;
+        state.reason = reason.into();
+        if reason.is_empty() {
+            state.fresh = now;
+            state.failures = 0;
+            if status == 200 {
+                state.tag = tag.into();
+            }
+        } else {
+            state.failures += 1;
+        }
+        self.dirty.lists = true;
+        reason
+    }
+
+    /// Asks for all lists again at the next look.
+    pub fn refresh_lists(&mut self) {
+        for state in self.lists.values_mut() {
+            state.tried = 0;
+            state.failures = 0;
+        }
+        self.dirty.lists = true;
     }
 
     pub fn allowed_sites(&self) -> impl Iterator<Item = &String> {
@@ -629,6 +753,43 @@ mod tests {
         b.set_site_allowed("https://shop.a.com/", false);
         assert!(blocks(&b));
         assert_eq!(b.allowed_sites().count(), 0);
+    }
+
+    #[test]
+    fn lists_come_and_fail() {
+        let folder = Folder::new("lists");
+        let mut b = folder.open();
+        let now = 1_800_000_000;
+        assert_eq!(b.lists_due(now).unwrap().1.len(), 4, "medium at first");
+        b.set("lists", "small");
+        let (wait, due) = b.lists_due(now).unwrap();
+        assert_eq!((wait, due.len(), due[0].0.id), (0, 1, "lowe"));
+        assert_eq!(b.list_arrived("lowe", 200, "v1", Some("||a.com^\n"), now), "");
+        save(&mut b);
+        let mut b = folder.open();
+        assert!(b.lists_due(now + 60).unwrap().1.is_empty());
+        let week = now + 7 * 24 * 3600;
+        assert_eq!(b.lists_due(week).unwrap().1[0].1, "v1");
+        assert_eq!(b.list_arrived("lowe", 304, "", None, week), "");
+        for (status, text, reason) in [(0, None, "connection"), (503, None, "server"), (200, None, "content")] {
+            assert_eq!(b.list_arrived("lowe", status, "", text, week), reason);
+        }
+        let (source, used, there, state) = b.lists().swap_remove(0);
+        assert!(source.id == "lowe" && used && there, "the last version stays");
+        assert_eq!((state.reason.as_str(), state.fresh, state.tag.as_str()), ("content", week, "v1"));
+        assert!(b.lists_due(week + 60).unwrap().1.is_empty() && b.lists_due(week + 1300).unwrap().1.len() == 1);
+        assert!(std::fs::read_to_string(&b.rule_files()[0]).unwrap().contains("a.com"));
+        b.set("block", "0");
+        assert!(b.lists_due(week * 2).is_none() && b.rule_files().is_empty());
+    }
+
+    #[test]
+    fn own_rules() {
+        let folder = Folder::new("rules");
+        let b = folder.open();
+        assert_eq!(b.set_rules("! mine\n||a.com^\nb.com##.x\nb.com##+js(y)\n").unwrap(), ["b.com##+js(y)"]);
+        assert!(folder.open().rules().contains("||a.com^"));
+        assert!(Browser::open(&folder.0, true).set_rules("").is_none());
     }
 
     #[test]

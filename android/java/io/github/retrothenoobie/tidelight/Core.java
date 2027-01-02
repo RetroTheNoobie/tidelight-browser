@@ -143,8 +143,89 @@ final class Core {
         return answer.length == 2 ? answer : new String[] {"none", ""};
     }
 
-    static boolean shouldBlock(String page, String request) {
-        return yes(12, page, request);
+    /** Whether a part of a page is left out. `accept` and `dest` are headers of its request, or empty. */
+    static boolean shouldBlock(String page, String request, String accept, String dest) {
+        return yes(40, page, request, accept, dest);
+    }
+
+    /** Takes a moment. */
+    static void readRules() {
+        ask(41);
+    }
+
+    static final class BlockList {
+        String id;
+        String name;
+        String home;
+        String license;
+        boolean used;
+        boolean here;
+        long fresh;
+        /** connection, server, content, storage, or empty. */
+        String reason;
+    }
+
+    static List<BlockList> lists() {
+        String[] a = ask(42);
+        List<BlockList> lists = new ArrayList<>();
+        for (int i = 0; i + 7 < a.length; i += 8) {
+            BlockList list = new BlockList();
+            list.id = a[i];
+            list.name = a[i + 1];
+            list.home = a[i + 2];
+            list.license = a[i + 3];
+            list.used = "1".equals(a[i + 4]);
+            list.here = "1".equals(a[i + 5]);
+            list.fresh = number(a[i + 6]);
+            list.reason = a[i + 7];
+            lists.add(list);
+        }
+        return lists;
+    }
+
+    /** Seconds until the next one, then identifier, address and mark of each list that is due. */
+    static String[] listsDue() {
+        return ask(43);
+    }
+
+    /** Returns the reason why it can't be used, or nothing. Takes a moment. */
+    static String listArrived(String id, int status, String tag, String file) {
+        return one(44, id, "" + status, tag, file);
+    }
+
+    /** The script that hides what the lists name on a page. */
+    static String hideOn(String page) {
+        return one(45, page);
+    }
+
+    /** The same for classes and ids that were found on it. */
+    static String hideNamed(String page, List<String> names) {
+        String[] args = new String[names.size() + 1];
+        args[0] = page;
+        for (int i = 0; i < names.size(); i++) args[i + 1] = names.get(i);
+        return one(46, args);
+    }
+
+    /** The script that tells them. */
+    static final String NAMES = one(47);
+
+    static String startScript() {
+        return one(48);
+    }
+
+    static String rules() {
+        return one(49);
+    }
+
+    /** Null if they can't be kept; else the lines that do nothing. */
+    static List<String> setRules(String text) {
+        String[] a = ask(50, text);
+        if (a.length == 0 || !"1".equals(a[0])) return null;
+        return new ArrayList<>(java.util.Arrays.asList(a).subList(1, a.length));
+    }
+
+    static void refreshLists() {
+        ask(51);
     }
 
     static void visit(String url, String title) {

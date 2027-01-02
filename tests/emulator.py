@@ -41,6 +41,9 @@ PAGES = {
                   + BUTTON % ("document.getElementById('f').requestFullscreen()", 'Play large')),
     '/upload': page('Upload page', '<form method=post enctype=multipart/form-data><input type=file name=f style="font-size:22px"'
                     ' onchange="this.form.submit()"></form>'),
+    '/ads': page('Advert page', '<p class="tide-advert">Buy a boat now</p><p id=later></p><p>Calm sea today.'
+                 '<img src="/tracker/t.png?x=1"><script>setTimeout(function(){var p=document.createElement("p");p.className="late-advert";'
+                 'p.textContent="Buy an anchor";document.body.appendChild(p)},900)</script>'),
     '/files': page('Files page', '<p><a href="/tides.bin">Get the file</a>'),
     '/secret': page('Secretpage', '<script>document.cookie="secretmark=1;max-age=99999";localStorage.secretmark="secretmark"</script>'),
 }
@@ -186,6 +189,20 @@ def menu(entry):
 def swipe_up():
     width, height = map(int, re.findall(r'(\d+)x(\d+)', shell('wm size'))[-1])
     shell('input swipe %d %d %d %d 300' % (width // 2, height * 3 // 4, width // 2, height // 4))
+    time.sleep(1)
+
+
+def scroll_to(what, up=False):
+    for _ in range(8):
+        if find(what, screen()):
+            return
+        swipe_down() if up else swipe_up()
+    raise AssertionError(what + ' is nowhere in the list')
+
+
+def swipe_down():
+    width, height = map(int, re.findall(r'(\d+)x(\d+)', shell('wm size'))[-1])
+    shell('input swipe %d %d %d %d 300' % (width // 2, height // 4, width // 2, height * 3 // 4))
     time.sleep(1)
 
 
@@ -447,13 +464,66 @@ def main(apk):
     tap('Menu')
     wait('Nothing blocked on this page')
     tap('Settings')
-    wait('Sites where ads are allowed')
+    wait('Ad and tracker blocking')
     shot('settings')
+
+    step('has the public lists, and says which one did not come')
+    tap('Ad and tracker blocking')
+    # They come some seconds after the start, from their own servers.
+    wait('EasyPrivacy')
+    for _ in range(30):
+        shown = ' '.join(t for i in screen() for t in i[:2] if t)
+        if 'Not here yet' not in shown and 'Fetching' not in shown:
+            break
+        time.sleep(2)
+    print('   lists:', re.findall(r'(?:Checked|Could not be fetched)[^.\n]*', shown))
+    assert 'Checked' in shown, shown
+    shot('lists')
+    shell('svc wifi disable; svc data disable')
+    time.sleep(3)
+    scroll_to('Update the lists now')
+    tap('Update the lists now')
+    wait('no connection to its server', 90)
+    wait('The last version stays in use')
+    shot('lists-failed')
+    shell('svc wifi enable; svc data enable')
+    time.sleep(8)
+
+    step('follows own rules, for requests and for parts of a page')
+    scroll_to('My own rules', up=True)
+    tap('My own rules')
+    tap('Rules')
+    for line in ('/tracker/t.png^', '10.0.2.2##.tide-advert', '##.late-advert', 'a.com##+js(x)'):
+        shell("input text '%s'" % line)
+        shell('input keyevent ENTER')
+    shot('rules')
+    tap('Save')
+    wait('these do nothing here')
+    wait('+js(x)')
+    tap('OK')
+    for _ in range(4):
+        if find('Menu', screen()):
+            break
+        back()
+    # Blocking was turned off for this site above.
+    tap('Menu')
+    tap('Block ads on this site')
+    time.sleep(1)
+    before = len(requests)
+    visit('/ads', 'Calm sea today')
+    time.sleep(7)
+    shot('hidden-ads')
+    absent('Buy a boat')
+    absent('Buy an anchor')
+    assert not any(r[1].startswith('/tracker') for r in requests[before:]), 'the own rule did not block'
+    tap('Menu')
+    wait('1 blocked on this page')
+    tap('Settings')
 
     step('changes the theme and keeps the tabs')
     tap('Theme')
     tap('Dark')
-    wait('High tide at noon')
+    wait('Calm sea today')
     assert light_pixel(), 'a page without colours of its own is dark, so its black text is unreadable'
     menu('Settings')
     shot('settings-dark')

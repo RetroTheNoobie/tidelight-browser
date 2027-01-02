@@ -33,6 +33,7 @@ public final class App extends Application {
             if (Build.VERSION.SDK_INT >= 28) WebView.setDataDirectorySuffix(SUFFIX);
         }
         Core.start(getFilesDir().getPath(), isPrivate);
+        Lists.read();
     }
 
     /** Writes changes to the storage a moment later, many at once. */

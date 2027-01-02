@@ -9,12 +9,12 @@ Tidelight for Android stands. Names of features describe them; looks, texts and 
 | 0 Base | Private windows with a profile of their own that is deleted | done | A process of its own, since 0.1.0. Needs Android 9 |
 | 0 Base | Questions for camera, microphone and location | done | Since 0.1.0. Asked every time |
 | 1 Blocking | Ad and tracker blocking by host, switch, per-site exception | done | Since 0.1.0. The built-in list stays as the base |
-| 1 Blocking | Public lists in three sizes (Peter Lowe, EasyList, EasyPrivacy, uBlock filters, EasyList Cookie, Fanboy) | to do |  |
-| 1 Blocking | Cosmetic hiding | to do |  |
-| 1 Blocking | Custom rules | to do |  |
-| 1 Blocking | Weekly updates with ETag for each list | to do |  |
-| 1 Blocking | Which list didn't come, and why; tried again sooner | to do |  |
-| 1 Blocking | Ads inside YouTube videos | to do |  |
+| 1 Blocking | Public lists in three sizes (Peter Lowe, EasyList, EasyPrivacy, uBlock filters, EasyList Cookie, Fanboy) | done | Fetched from their own servers, none is in the APK. Rules that need scripts of uBlock Origin are left out |
+| 1 Blocking | Cosmetic hiding | done | With plain CSS selectors; procedural rules are left out |
+| 1 Blocking | Custom rules | done | Own page; says which lines do nothing |
+| 1 Blocking | Weekly updates with ETag for each list | done | While the browser is open |
+| 1 Blocking | Which list didn't come, and why; tried again sooner | done | In the settings and in the menu of a page |
+| 1 Blocking | Ads inside YouTube videos | done | Tested against a stand-in, not with real YouTube ads, which a test server does not get reliably |
 | 1 Blocking | Clean target of ad and tracker redirects on the error page | to do |  |
 | 2 Time Machine | Off until turned on; smart, watched sites, only when asked | to do |  |
 | 2 Time Machine | Copies of each site by date, each part kept once, compressed | to do |  |

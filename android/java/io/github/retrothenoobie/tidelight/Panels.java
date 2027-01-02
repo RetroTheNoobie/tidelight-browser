@@ -1,11 +1,8 @@
 package io.github.retrothenoobie.tidelight;
 
 import android.app.AlertDialog;
-import android.content.ActivityNotFoundException;
-import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
-import android.provider.Settings;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -14,9 +11,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
-import android.webkit.CookieManager;
-import android.webkit.WebStorage;
-import android.webkit.WebView;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -37,14 +31,16 @@ final class Panels {
 
     private final BrowserActivity browser;
     private final Ui ui;
+    final Options options;
 
     Panels(BrowserActivity browser) {
         this.browser = browser;
         this.ui = browser.ui;
+        this.options = new Options(browser, this);
     }
 
     /** A page of our own with a title. Its content goes below. */
-    private LinearLayout page(String title) {
+    LinearLayout page(String title) {
         LinearLayout page = ui.column();
         page.setBackgroundColor(ui.back);
         page.setClickable(true);
@@ -57,11 +53,11 @@ final class Panels {
         return page;
     }
 
-    private static LinearLayout.LayoutParams fill() {
+    static LinearLayout.LayoutParams fill() {
         return new LinearLayout.LayoutParams(Ui.FILL, 0, 1);
     }
 
-    private TextView note(String text) {
+    TextView note(String text) {
         TextView view = ui.text(text, 15, ui.quiet);
         view.setPadding(ui.dp(18), ui.dp(8), ui.dp(18), ui.dp(12));
         return view;
@@ -200,15 +196,19 @@ final class Panels {
             if (!App.isPrivate && !Core.get("block", "1").equals("0")) {
                 int count = tab.blocked.get();
                 String note = count == 0 ? "Nothing blocked on this page" : count + " blocked on this page";
+                for (Core.BlockList list : Core.lists()) {
+                    if (list.used && !list.here && !list.reason.isEmpty()) note += ". " + list.name + " is missing: " + Options.why(list.reason);
+                }
                 sheet.addView(ui.toggle(R.drawable.ic_shield, "Block ads on this site", note, !Core.siteAllowed(tab.url), on -> {
                     Core.setSiteAllowed(tab.url, !on);
                     App.saveSoon();
+                    browser.applyScripts();
                     browser.closePanels();
                     browser.reloadOrStop();
                 }));
             }
         }
-        if (!App.isPrivate) entry(sheet, R.drawable.ic_sliders, "Settings", () -> browser.open(settings()));
+        if (!App.isPrivate) entry(sheet, R.drawable.ic_sliders, "Settings", () -> browser.open(options.settings()));
         ScrollView scroll = new ScrollView(browser);
         scroll.addView(sheet);
         back.addView(scroll, Ui.wide(Ui.WRAP));
@@ -414,7 +414,7 @@ final class Panels {
         return page;
     }
 
-    private void clearHistory(Runnable then) {
+    void clearHistory(Runnable then) {
         String[] names = {"The last hour", "The last day", "Everything"};
         new AlertDialog.Builder(browser)
                 .setTitle("Clear history")
@@ -429,111 +429,9 @@ final class Panels {
                 .show();
     }
 
-    // Settings
-
-    private View settings() {
-        LinearLayout page = page("Settings");
-        LinearLayout list = ui.column();
-        list.addView(ui.section("Browsing"));
-        choice(list, R.drawable.ic_find, "Search engine", "engine", "duckduckgo", Core.engines(), () -> {});
-        choice(list, R.drawable.ic_info, "Page text size", "zoom", "100",
-                new String[] {"85", "Small", "100", "Normal", "115", "Large", "130", "Larger", "150", "Largest"}, browser::applySettings);
-        choice(list, R.drawable.ic_moon, "Theme", "theme", "system",
-                new String[] {"system", "Same as phone", "light", "Light", "dark", "Dark"}, () -> {
-                    browser.closePanels();
-                    browser.recreate();
-                });
-        list.addView(ui.row(R.drawable.ic_globe, "Make Tidelight your main browser", "Links from other apps open here", this::openDefaultApps));
-
-        list.addView(ui.section("Privacy and safety"));
-        list.addView(ui.toggle(R.drawable.ic_shield, "Block ads and trackers", "A small list, so some ads still show", !Core.get("block", "1").equals("0"), on -> {
-            Core.set("block", on ? "1" : "0");
-            App.saveSoon();
-        }));
-        String[] allowed = Core.allowedSites();
-        if (allowed.length > 0) {
-            list.addView(ui.row(0, "Sites where ads are allowed", String.join(", ", allowed), () -> allowedSites(allowed)));
-        }
-        if (Build.VERSION.SDK_INT >= 26) {
-            list.addView(ui.toggle(R.drawable.ic_unlocked, "Warn about dangerous sites", "Uses Google Safe Browsing, part of your phone's WebView",
-                    !Core.get("safe", "1").equals("0"), on -> {
-                        Core.set("safe", on ? "1" : "0");
-                        App.saveSoon();
-                        browser.applySettings();
-                    }));
-        }
-        list.addView(ui.row(R.drawable.ic_clock, "Clear history", null, () -> clearHistory(() -> {})));
-        list.addView(ui.row(R.drawable.ic_close, "Delete cookies and site data", "Signs you out of websites", this::deleteSiteData));
-
-        list.addView(ui.section("Tidelight"));
-        list.addView(ui.row(R.drawable.ic_info, "About & licenses", "Version " + version(), () -> browser.open(about())));
-        page.addView(ui.scroll(list), fill());
-        return page;
-    }
-
-    /** `values` holds identifier and name of each choice, one after the other. */
-    private void choice(LinearLayout list, int icon, String title, String key, String otherwise, String[] values, Runnable then) {
-        String now = Core.get(key, otherwise);
-        String[] names = new String[values.length / 2];
-        int chosen = 0;
-        for (int i = 0; i < names.length; i++) {
-            names[i] = values[2 * i + 1];
-            if (values[2 * i].equals(now)) chosen = i;
-        }
-        int marked = chosen;
-        list.addView(ui.row(icon, title, names[marked], () -> new AlertDialog.Builder(browser)
-                .setTitle(title)
-                .setSingleChoiceItems(names, marked, (dialog, which) -> {
-                    dialog.dismiss();
-                    Core.set(key, values[2 * which]);
-                    App.saveSoon();
-                    browser.replace(settings());
-                    then.run();
-                })
-                .setNegativeButton("Cancel", null)
-                .show()));
-    }
-
-    private void allowedSites(String[] sites) {
-        new AlertDialog.Builder(browser)
-                .setTitle("Tap a site to block its ads again")
-                .setItems(sites, (d, which) -> {
-                    Core.setSiteAllowed("https://" + sites[which] + "/", false);
-                    App.saveSoon();
-                    browser.replace(settings());
-                })
-                .setNegativeButton("Close", null)
-                .show();
-    }
-
-    private void openDefaultApps() {
-        try {
-            browser.startActivity(new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS));
-        } catch (ActivityNotFoundException e) {
-            browser.say("Look for default apps in the settings of your phone");
-        }
-    }
-
-    private void deleteSiteData() {
-        new AlertDialog.Builder(browser)
-                .setTitle("Delete cookies and site data?")
-                .setMessage("You will be signed out of websites.")
-                .setPositiveButton("Delete", (d, which) -> {
-                    CookieManager.getInstance().removeAllCookies(null);
-                    CookieManager.getInstance().flush();
-                    WebStorage.getInstance().deleteAllData();
-                    WebView any = new WebView(browser);
-                    any.clearCache(true);
-                    any.destroy();
-                    browser.say("Deleted");
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
-    }
-
     // About
 
-    private String version() {
+    String version() {
         try {
             return browser.getPackageManager().getPackageInfo(browser.getPackageName(), 0).versionName;
         } catch (PackageManager.NameNotFoundException e) {
@@ -541,7 +439,7 @@ final class Panels {
         }
     }
 
-    private View about() {
+    View about() {
         LinearLayout page = page("About & licenses");
         LinearLayout list = ui.column();
         list.addView(note("Tidelight " + version() + ", a light browser for Android. It has no accounts, sends no statistics, "
@@ -553,7 +451,8 @@ final class Panels {
                 + "Tidelight is an unofficial, separate project. It is not made, checked or endorsed by Gunwale's authors, "
                 + "so please don't report Tidelight problems to them."));
         list.addView(ui.row(R.drawable.ic_globe, "Gunwale's page", GUNWALE, () -> open(GUNWALE)));
-        list.addView(note("From Gunwale: the way typed text is told apart from addresses, and the list of ad and tracker hosts, both changed."));
+        list.addView(note("From Gunwale: the way typed text is told apart from addresses, the built-in list of ad and tracker hosts, "
+                + "the choice of public lists, and the script against ads in YouTube videos, all changed."));
 
         list.addView(ui.section("License of Gunwale"));
         list.addView(legal("gunwale-license.txt"));
@@ -563,7 +462,7 @@ final class Panels {
         return page;
     }
 
-    private void open(String url) {
+    void open(String url) {
         browser.closePanels();
         browser.newTab(url, 0);
     }

@@ -24,6 +24,45 @@ Used under the MIT License, below. It includes:
 - character tables, Copyright (c) 1991-2024 Unicode, Inc. (Unicode License V3, below)
 
 
+3. Five small interfaces of the Chromium project (org.chromium.support_lib_boundary)
+https://chromium.googlesource.com/chromium/src
+Used under the BSD License, below.
+
+
+The public block lists are not part of this app. Tidelight fetches them from the servers of their authors: Peter Lowe's list (https://pgl.yoyo.org/adservers/), EasyList, EasyPrivacy and EasyList Cookie by the EasyList authors, and Fanboy's Annoyances (https://easylist.to, GPL 3 or CC BY-SA 3.0), and the filters of uBlock Origin (https://github.com/uBlockOrigin/uAssets, GPL 3).
+
+
+BSD License (Chromium)
+
+Copyright 2015 The Chromium Authors
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+* Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+* Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+* Neither the name of Google LLC nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
 MIT License
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

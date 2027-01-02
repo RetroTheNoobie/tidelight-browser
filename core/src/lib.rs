@@ -4,19 +4,25 @@
 mod address;
 mod blocker;
 mod browser;
+mod filters;
+mod lists;
+mod scripts;
 mod store;
 mod wire;
 
 use std::panic::catch_unwind;
 use std::path::Path;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use jni_sys::{jbyte, jbyteArray, jclass, jint, JNIEnv};
 
 use address::{Link, Target, ENGINES};
 use browser::{flag, Browser};
+use filters::Filters;
 
+/// The public lists, apart from the browser: making them takes a moment, and asking them is done on many threads.
+static FILTERS: Mutex<Option<Arc<Filters>>> = Mutex::new(None);
 static BROWSER: Mutex<Option<Browser>> = Mutex::new(None);
 /// Held while files are written, so that an older state never lands on a newer one.
 static WRITING: Mutex<()> = Mutex::new(());
@@ -50,6 +56,54 @@ fn run(op: i32, args: &[String]) -> Vec<String> {
             }
         }
         return yes(done);
+    }
+
+    match op {
+        // Whether to block a part of a page: page, address, `Accept` header, `Sec-Fetch-Dest` header.
+        40 => {
+            let (page, url) = (text(0), text(1));
+            let by_host = match lock(&BROWSER).as_ref() {
+                Some(b) if b.blocks_on(page) => b.blocks_host(page, url),
+                _ => return yes(false),
+            };
+            let filters = lock(&FILTERS).clone();
+            let by_list = filters.and_then(|f| f.answer(page, url, filters::kind_of(url, text(2), text(3))));
+            return yes(by_list.unwrap_or(by_host));
+        }
+        // Reads the lists and own rules again. Slow: not for the thread that draws.
+        41 => {
+            let files = lock(&BROWSER).as_ref().map(Browser::rule_files).unwrap_or_default();
+            let mut all = String::new();
+            for file in files {
+                let part = std::fs::read(file).unwrap_or_default();
+                all.push_str(&String::from_utf8_lossy(&part));
+                all.push('\n');
+            }
+            let filters = Filters::new(all);
+            let count = filters.count;
+            *lock(&FILTERS) = (count > 0).then(|| Arc::new(filters));
+            return vec![count.to_string()];
+        }
+        // A list came: id, status (0 without an answer), mark of the server, file. Slow as well.
+        44 => {
+            let list = std::fs::read(text(3)).ok().and_then(|bytes| filters::usable(&String::from_utf8_lossy(&bytes)));
+            let status = number(1) as u32;
+            let reason = lock(&BROWSER).as_mut().map_or("", |b| b.list_arrived(text(0), status, text(2), list.as_deref(), now()));
+            return vec![reason.into()];
+        }
+        // The script that hides what the lists name on a page; then the one for its classes and ids.
+        45 | 46 => {
+            let page = text(0);
+            if !lock(&BROWSER).as_ref().is_some_and(|b| b.blocks_on(page) && b.get("hide") != "0") {
+                return none();
+            }
+            let Some(filters) = lock(&FILTERS).clone() else { return none() };
+            let selectors =
+                if op == 45 { filters.hide(page) } else { filters.hide_named(page, args[1..].iter().map(String::as_str)) };
+            return vec![scripts::hide(&selectors)];
+        }
+        47 => return vec![scripts::NAMES.into()],
+        _ => {}
     }
 
     let mut guard = lock(&BROWSER);
@@ -120,6 +174,23 @@ fn run(op: i32, args: &[String]) -> Vec<String> {
         28 => return ENGINES.iter().flat_map(|(id, name, _)| [id.to_string(), name.to_string()]).collect(),
         30 => b.reload_settings(),
         31 => b.name_visit(text(0), text(1)),
+        42 => {
+            let record = |(s, used, there, state): (&'static lists::Source, bool, bool, lists::State)| {
+                [s.id.into(), s.name.into(), s.home.into(), s.license.into(), flag(used).into(), flag(there).into(),
+                    state.fresh.to_string(), state.reason]
+            };
+            return b.lists().into_iter().flat_map(record).collect();
+        }
+        43 => {
+            let Some((wait, due)) = b.lists_due(now()) else { return none() };
+            let due = due.into_iter().flat_map(|(s, tag)| [s.id.into(), s.url.into(), tag]);
+            return std::iter::once(wait.to_string()).chain(due).collect();
+        }
+        48 => return vec![b.start_script()],
+        49 => return vec![b.rules()],
+        // Starts with 1 if they were kept; then the lines that do nothing.
+        50 => return b.set_rules(text(0)).map_or(vec!["0".into()], |bad| std::iter::once("1".into()).chain(bad).collect()),
+        51 => b.refresh_lists(),
         _ => {}
     }
     none()

@@ -227,6 +227,20 @@ final class Ui {
         return field;
     }
 
+    /** A field for many lines. */
+    EditText area(String hint) {
+        EditText field = field(hint);
+        field.setSingleLine(false);
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        field.setGravity(Gravity.TOP);
+        field.setSelectAllOnFocus(false);
+        field.setTextSize(14);
+        field.setBackground(shape(surface, 16));
+        field.setPadding(dp(14), dp(12), dp(14), dp(12));
+        return field;
+    }
+
     ScrollView scroll(View content) {
         ScrollView scroll = new ScrollView(activity);
         scroll.setFillViewport(true);

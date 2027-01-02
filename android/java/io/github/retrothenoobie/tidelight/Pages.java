@@ -25,7 +25,11 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.ByteArrayInputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import org.json.JSONArray;
+import org.json.JSONException;
 
 /** Makes the WebViews: their settings, and what they may ask of the browser. */
 final class Pages {
@@ -53,6 +57,7 @@ final class Pages {
         s.setLoadWithOverviewMode(true);
         applySettings(web);
         applyDesktop(web, tab.desktop);
+        applyScripts(web, tab);
         if (App.isPrivate) s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         // No background of our own: pages that name no colours count on black text being readable.
         web.setWebViewClient(new Client(browser, tab));
@@ -61,6 +66,12 @@ final class Pages {
                 browser.downloads.offer(tab, url, agent, disposition, type, length));
         web.setOnLongClickListener(v -> browser.longPress(tab));
         return web;
+    }
+
+    /** The scripts of Tidelight for the start of every page, as the settings are now. */
+    static void applyScripts(WebView web, Tab tab) {
+        if (tab.startScripts != null) tab.startScripts.run();
+        tab.startScripts = Engine.atStart(web, Core.startScript());
     }
 
     static void applySettings(WebView web) {
@@ -92,13 +103,19 @@ final class Pages {
         workers.setServiceWorkerClient(new ServiceWorkerClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
-                String page = "";
-                for (Map.Entry<String, String> header : request.getRequestHeaders().entrySet()) {
-                    if (header.getKey().equalsIgnoreCase("Referer")) page = header.getValue();
-                }
-                return Core.shouldBlock(page, request.getUrl().toString()) ? nothing() : null;
+                return blocks(header(request, "Referer"), request) ? nothing() : null;
             }
         });
+    }
+
+    private static String header(WebResourceRequest request, String name) {
+        Map<String, String> all = request.getRequestHeaders();
+        if (all != null) for (Map.Entry<String, String> each : all.entrySet()) if (each.getKey().equalsIgnoreCase(name)) return each.getValue();
+        return "";
+    }
+
+    private static boolean blocks(String page, WebResourceRequest request) {
+        return Core.shouldBlock(page, request.getUrl().toString(), header(request, "Accept"), header(request, "Sec-Fetch-Dest"));
     }
 
     private static WebResourceResponse nothing() {
@@ -126,7 +143,7 @@ final class Pages {
                 tab.blocked.set(0);
                 return null;
             }
-            if (!Core.shouldBlock(tab.url, url)) return null;
+            if (!blocks(tab.url, request)) return null;
             tab.blocked.incrementAndGet();
             return nothing();
         }
@@ -149,12 +166,19 @@ final class Pages {
             if (view != tab.web) return;
             tab.url = url;
             tab.loading = true;
+            tab.names.clear();
+            if (!Engine.hasStartScripts()) run(view, Core.startScript());
+            run(view, Core.hideOn(url));
             browser.changed(tab);
         }
 
         @Override
         public void onPageCommitVisible(WebView view, String url) {
-            if (view != tab.web || tab.failure == null || url.equals(tab.failedUrl)) return;
+            if (view != tab.web) return;
+            // Once more: the first time may have been too early for the page.
+            run(view, Core.hideOn(url));
+            hideNames(view);
+            if (tab.failure == null || url.equals(tab.failedUrl)) return;
             tab.failure = null;
             browser.changed(tab);
         }
@@ -163,7 +187,32 @@ final class Pages {
         public void onPageFinished(WebView view, String url) {
             if (view != tab.web) return;
             tab.loading = false;
+            hideNames(view);
+            // For what the page adds later.
+            for (int wait : new int[] {1500, 5000}) view.postDelayed(() -> hideNames(view), wait);
             browser.changed(tab);
+        }
+
+        private void run(WebView view, String script) {
+            if (!script.isEmpty()) view.evaluateJavascript(script, null);
+        }
+
+        /** The lists have thousands of names for ads. Only those that the page has are looked up. */
+        private void hideNames(WebView view) {
+            if (view != tab.web || Core.get("block", "1").equals("0") || Core.get("hide", "1").equals("0")) return;
+            String page = tab.url;
+            view.evaluateJavascript(Core.NAMES, answer -> {
+                if (view != tab.web || !page.equals(tab.url) || answer == null || answer.equals("null")) return;
+                List<String> names = new ArrayList<>();
+                try {
+                    for (String name : new JSONArray("[" + answer + "]").getString(0).split("\n")) {
+                        if (name.length() > 1 && tab.names.add(name)) names.add(name);
+                    }
+                } catch (JSONException e) {
+                    return;
+                }
+                if (!names.isEmpty()) run(view, Core.hideNamed(page, names));
+            });
         }
 
         /** Also called when a page changes its address without loading another. */
