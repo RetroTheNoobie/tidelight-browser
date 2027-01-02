@@ -1,5 +1,9 @@
 //! What the browser knows: tabs, bookmarks, history and settings.
 
+pub mod bookmarks;
+pub mod custom;
+pub mod stats;
+
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -124,6 +128,7 @@ struct Dirty {
     settings: bool,
     lists: bool,
     downloads: bool,
+    stats: bool,
 }
 
 pub struct Browser {
@@ -138,6 +143,8 @@ pub struct Browser {
     next_id: u64,
     clock: u64,
     bookmarks: Vec<(String, String)>,
+    /// Address and folder of the bookmarks that are in one.
+    folders: BTreeMap<String, String>,
     /// Oldest first.
     history: Vec<Visit>,
     settings: BTreeMap<String, String>,
@@ -145,6 +152,9 @@ pub struct Browser {
     blocker: Blocker,
     lists: States,
     downloads: Downloads,
+    stats: stats::Stats,
+    /// See `set_zone`.
+    zone: i64,
     /// For this run of the app only.
     seed: u32,
     unencrypted: HashSet<String>,
@@ -177,12 +187,15 @@ impl Browser {
             next_id: 1,
             clock: 0,
             bookmarks: Vec::new(),
+            folders: BTreeMap::new(),
             history: Vec::new(),
             settings: BTreeMap::new(),
             allowed: BTreeSet::new(),
             blocker: Blocker::new(),
             lists: States::new(),
             downloads: Downloads::default(),
+            stats: stats::Stats::default(),
+            zone: 0,
             seed: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |t| t.subsec_nanos() ^ t.as_secs() as u32),
             unencrypted: HashSet::new(),
             upgraded: None,
@@ -193,6 +206,7 @@ impl Browser {
             browser.load_history();
             browser.load_session();
             browser.downloads = Downloads::from_records(store::load(&browser.file("downloads.txt")));
+            browser.stats = stats::Stats::from_records(store::load(&browser.file("stats.txt")));
         }
         browser
     }
@@ -213,12 +227,14 @@ impl Browser {
             }
         }
         self.lists = lists::from_records(store::load(&self.file("lists.txt")));
-        self.bookmarks = store::load(&self.file("bookmarks.txt"))
-            .into_iter()
-            .filter_map(|r| <[String; 2]>::try_from(r).ok())
-            .filter(|[url, _]| host_of(url).is_some())
-            .map(|[url, title]| (url, title))
-            .collect();
+        self.bookmarks.clear();
+        self.folders.clear();
+        for (url, title, folder) in store::load(&self.file("bookmarks.txt")).into_iter().filter_map(bookmarks::from_record) {
+            if !folder.is_empty() {
+                self.folders.insert(url.clone(), folder);
+            }
+            self.bookmarks.push((url, title));
+        }
     }
 
     fn load_history(&mut self) {
@@ -272,7 +288,8 @@ impl Browser {
             files.push((self.file("session.txt"), store::encode(records.iter().map(|r| r.iter().map(String::as_str)))));
         }
         if dirty.bookmarks {
-            let records = self.bookmarks.iter().map(|(url, title)| [url.as_str(), title.as_str()]);
+            // Two fields without a folder, as version 0.1.0 wrote them.
+            let records = self.bookmarks.iter().map(|(url, title)| [url, title].into_iter().chain(self.folders.get(url)).map(String::as_str));
             files.push((self.file("bookmarks.txt"), store::encode(records)));
         }
         if dirty.history {
@@ -293,6 +310,10 @@ impl Browser {
             let records = self.downloads.records();
             files.push((self.file("downloads.txt"), store::encode(records.iter().map(|r| r.iter().map(String::as_str)))));
         }
+        if dirty.stats {
+            let records = self.stats.records();
+            files.push((self.file("stats.txt"), store::encode(records.iter().map(|r| r.iter().map(String::as_str)))));
+        }
         Some(Pending { files, dirty })
     }
 
@@ -304,6 +325,7 @@ impl Browser {
         self.dirty.settings |= pending.dirty.settings;
         self.dirty.lists |= pending.dirty.lists;
         self.dirty.downloads |= pending.dirty.downloads;
+        self.dirty.stats |= pending.dirty.stats;
     }
 
     // Tabs
@@ -663,6 +685,7 @@ impl Browser {
 
     pub fn remove_bookmark(&mut self, url: &str) {
         self.bookmarks.retain(|b| b.0 != url);
+        self.folders.remove(url);
         self.dirty.bookmarks = true;
     }
 
@@ -724,16 +747,9 @@ impl Browser {
     /// Adds or changes one. Returns what is wrong: `word`, `name` or `address`.
     pub fn set_engine(&mut self, word: &str, name: &str, url: &str) -> &'static str {
         let (word, name, url) = (word.trim(), name.trim(), url.trim());
-        let plain = |text: &str| !text.is_empty() && !text.contains(char::is_control);
-        if !plain(word) || word.contains(char::is_whitespace) || word.starts_with('@') || word.contains(['.', ':', '/']) {
-            return "word";
-        }
-        if !plain(name) {
-            return "name";
-        }
-        let host = host_of(&url.replace("%s", "x"));
-        if !plain(url) || !url.contains("%s") || host.is_none() || host != host_of(&url.replace("%s", "y")) || !url.starts_with("http") {
-            return "address";
+        let problem = engine_problem(word, name, url);
+        if !problem.is_empty() {
+            return problem;
         }
         let mut all = self.engines();
         all.retain(|e| !e[0].eq_ignore_ascii_case(word));
@@ -1104,6 +1120,22 @@ pub fn flag(value: bool) -> &'static str {
     if value { "1" } else { "0" }
 }
 
+/// What is wrong with a search engine: `word`, `name`, `address` or nothing.
+fn engine_problem(word: &str, name: &str, url: &str) -> &'static str {
+    let plain = |text: &str| !text.is_empty() && !text.contains(char::is_control);
+    if !plain(word) || word.contains(char::is_whitespace) || word.starts_with('@') || word.contains(['.', ':', '/']) {
+        return "word";
+    }
+    if !plain(name) {
+        return "name";
+    }
+    let host = host_of(&url.replace("%s", "x"));
+    if !plain(url) || !url.contains("%s") || host.is_none() || host != host_of(&url.replace("%s", "y")) || !url.starts_with("http") {
+        return "address";
+    }
+    ""
+}
+
 fn words_of(text: &str) -> Vec<String> {
     text.to_lowercase().split_whitespace().map(str::to_string).collect()
 }
@@ -1126,17 +1158,17 @@ mod tests {
     use std::fs;
 
     /// A folder of its own for each test, removed at the end.
-    struct Folder(PathBuf);
+    pub(super) struct Folder(pub(super) PathBuf);
 
     impl Folder {
-        fn new(name: &str) -> Self {
+        pub(super) fn new(name: &str) -> Self {
             let dir = std::env::temp_dir().join(format!("tidelight-{}-{name}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             fs::create_dir_all(&dir).unwrap();
             Self(dir)
         }
 
-        fn open(&self) -> Browser {
+        pub(super) fn open(&self) -> Browser {
             Browser::open(&self.0, false)
         }
     }
@@ -1147,7 +1179,7 @@ mod tests {
         }
     }
 
-    fn save(browser: &mut Browser) {
+    pub(super) fn save(browser: &mut Browser) {
         assert!(browser.take_pending().unwrap().write());
     }
 

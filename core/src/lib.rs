@@ -15,6 +15,7 @@ mod themes;
 mod timemachine;
 mod wire;
 
+use std::io::Read;
 use std::panic::catch_unwind;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -23,7 +24,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use jni_sys::{jbyte, jbyteArray, jclass, jint, JNIEnv};
 
 use address::{Link, Target, ENGINES};
-use browser::{flag, Browser};
+use browser::{bookmarks, custom, flag, stats, Browser};
 use filters::Filters;
 use timemachine::{Machine, Saved};
 
@@ -115,7 +116,10 @@ fn run(op: i32, args: &[String]) -> Vec<String> {
     }
     if op == 29 {
         let _writing = lock(&WRITING);
-        let pending = lock(&BROWSER).as_mut().and_then(Browser::take_pending);
+        let pending = lock(&BROWSER).as_mut().and_then(|b| {
+            b.count_blocked(now());
+            b.take_pending()
+        });
         let Some(pending) = pending else { return yes(true) };
         let done = pending.write();
         if !done {
@@ -130,13 +134,17 @@ fn run(op: i32, args: &[String]) -> Vec<String> {
         // Whether to block a part of a page: page, address, `Accept` header, `Sec-Fetch-Dest` header.
         40 => {
             let (page, url) = (text(0), text(1));
-            let by_host = match lock(&BROWSER).as_ref() {
-                Some(b) if b.blocks_on(page) => b.blocks_host(page, url),
+            let (by_host, private) = match lock(&BROWSER).as_ref() {
+                Some(b) if b.blocks_on(page) => (b.blocks_host(page, url), b.is_private()),
                 _ => return yes(false),
             };
             let filters = lock(&FILTERS).clone();
             let by_list = filters.and_then(|f| f.answer(page, url, filters::kind_of(url, text(2), text(3))));
-            return yes(by_list.unwrap_or(by_host));
+            let blocks = by_list.unwrap_or(by_host);
+            if blocks && !private {
+                stats::blocked_one();
+            }
+            return yes(blocks);
         }
         // Reads the lists and own rules again. Slow: not for the thread that draws.
         41 => {
@@ -172,6 +180,25 @@ fn run(op: i32, args: &[String]) -> Vec<String> {
         }
         47 => return vec![scripts::NAMES.into()],
         60..=75 => return time_machine(op, args),
+        // Adds the bookmarks of an HTML file. How many are new, were known, and are no websites; nothing if it can't be read.
+        166 => {
+            let Some(text) = read_file(text(0), bookmarks::MOST_BYTES) else { return none() };
+            let found = bookmarks::read(&text);
+            let taken = lock(&BROWSER).as_mut().map(|b| b.import_bookmarks(found)).unwrap_or_default();
+            return vec![taken.added.to_string(), taken.known.to_string(), taken.refused.to_string()];
+        }
+        // The customization in a file. 181 tells what is in it, 182 takes it over. No answer if it isn't valid.
+        181 | 182 => {
+            let Some(custom) = read_file(text(0), custom::MOST_BYTES).and_then(|text| custom::read(&text)) else { return none() };
+            let mut guard = lock(&BROWSER);
+            let Some(b) = guard.as_mut() else { return none() };
+            if op == 182 {
+                return yes(b.import_custom(custom));
+            }
+            let sum = b.summary(custom);
+            let numbers = [sum.settings, sum.themes, sum.engines, sum.rules, sum.exceptions, sum.left_out];
+            return numbers.iter().map(usize::to_string).chain([sum.search]).chain(sum.sites).collect();
+        }
         _ => {}
     }
 
@@ -352,6 +379,32 @@ fn run(op: i32, args: &[String]) -> Vec<String> {
         155 => return b.themes().iter().find(|t| t.id == text(0)).map(themes::export).into_iter().collect(),
         156 => return themes::import(text(0)).map(|(name, dark, colors)| b.set_theme("", &name, dark, &colors)).into_iter().collect(),
         143 => return vec![b.downloads_mut().next(number(0)).to_string()],
+        // Bookmarks with folders: address, title, folder.
+        160 => return b.bookmarks().iter().flat_map(|(url, title)| [url.clone(), title.clone(), b.folder_of(url).to_string()]).collect(),
+        161 => b.move_bookmark(text(0), text(1)),
+        162 => return b.bookmark_folders().into_iter().flat_map(|(name, count)| [name.to_string(), count.to_string()]).collect(),
+        // Old name, new name; nothing takes the bookmarks out.
+        163 => b.rename_folder(text(0), text(1)),
+        // With the bookmarks in it.
+        164 => b.delete_folder(text(0)),
+        165 => return vec![b.export_bookmarks()],
+        // Statistics. Seconds that the clock of the phone is ahead of universal time.
+        170 => b.set_zone(text(0).parse().unwrap_or(0)),
+        // Pages today, in seven days and in all; the same for blocked requests; downloads, their bytes, and since when.
+        171 => {
+            b.count_blocked(now());
+            let n = b.numbers(now());
+            let counts = [&n.visits, &n.blocked].into_iter().flat_map(|c| [c.today, c.week, c.all]);
+            return counts.chain([n.downloads as u64, n.bytes]).map(|n| n.min(i64::MAX as u64).to_string()).chain([n.since.to_string()]).collect();
+        }
+        172 => return b.top_sites().into_iter().flat_map(|(site, count)| [site, count.to_string()]).collect(),
+        173 => b.reset_stats(now()),
+        // What to connect to for an address: 1 if encrypted, host, port.
+        175 => return address::server_of(text(0)).map_or(none(), |(secure, host, port)| vec![flag(secure).into(), host, port.to_string()]),
+        180 => return vec![b.export_custom()],
+        190 => b.reset_settings(),
+        // The downloads that began since a moment.
+        191 => return b.downloads_since(text(0).parse().unwrap_or(0)).iter().map(u64::to_string).collect(),
         113 => {
             let (now, others) = b.spaces();
             return std::iter::once(now).chain(others.into_iter().flat_map(|(name, count)| [name, count.to_string()])).collect();
@@ -365,6 +418,13 @@ fn run(op: i32, args: &[String]) -> Vec<String> {
         _ => {}
     }
     none()
+}
+
+/// A file that the person chose, unless it is too large. Bytes that are no text become marks for that.
+fn read_file(path: &str, most: u64) -> Option<String> {
+    let mut bytes = Vec::new();
+    std::fs::File::open(path).ok()?.take(most + 1).read_to_end(&mut bytes).ok()?;
+    (bytes.len() as u64 <= most).then(|| String::from_utf8_lossy(&bytes).into_owned())
 }
 
 fn now() -> i64 {
@@ -423,6 +483,25 @@ mod tests {
         assert_eq!(ask(11, &["http://a.com/"]), ["insecure", "a.com"]);
         assert_eq!(ask(12, &["https://a.com/", "https://doubleclick.net/"]), ["1"]);
         assert_eq!(ask(28, &[]).len(), ENGINES.len() * 2);
+        assert_eq!(ask(40, &["https://a.com/", "https://doubleclick.net/", "", ""]), ["1"]);
+        assert_eq!(ask(40, &["https://a.com/", "https://a.com/x", "", ""]), ["0"]);
+        assert_eq!(ask(171, &[])[..6], ["0", "0", "0", "1", "1", "1"]);
+        let marks = dir.join("marks.html");
+        std::fs::write(&marks, "<DL><DT><H3>Sea</H3><DL><DT><A HREF=\"https://b.com/\">B</A></DL></DL>").unwrap();
+        assert_eq!(ask(166, &[marks.to_str().unwrap()]), ["1", "0", "0"]);
+        assert!(ask(166, &["/nowhere"]).is_empty());
+        assert_eq!(ask(160, &[]), ["https://b.com/", "B", "Sea"]);
+        assert_eq!(ask(17, &[]), ["https://b.com/", "B"]);
+        assert_eq!(ask(175, &["https://a.com/x"]), ["1", "a.com", "443"]);
+        ask(24, &["zoom", "115"]);
+        let look = dir.join("look.txt");
+        std::fs::write(&look, &ask(180, &[])[0]).unwrap();
+        ask(190, &[]);
+        assert_eq!(ask(23, &["zoom"]), [""]);
+        assert_eq!(ask(181, &[look.to_str().unwrap()]), ["1", "0", "0", "0", "0", "0", ""]);
+        assert_eq!(ask(182, &[look.to_str().unwrap()]), ["1"]);
+        assert_eq!(ask(23, &["zoom"]), ["115"]);
+        assert!(ask(181, &[marks.to_str().unwrap()]).is_empty());
         assert_eq!(ask(29, &[]), ["1"]);
         assert!(dir.join("session.txt").exists());
         assert!(ask(99, &[]).is_empty() && ask(4, &[]).len() == 1);

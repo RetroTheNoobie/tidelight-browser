@@ -94,6 +94,17 @@ pub fn describe(url: &str) -> Option<(bool, String)> {
     Some((secure, port.map_or(host.clone(), |p| format!("{host}:{p}"))))
 }
 
+/// What to connect to for a website: whether it is encrypted, host and port.
+pub fn server_of(url: &str) -> Option<(bool, String, u16)> {
+    let (_, port) = split_host_port(authority_of(url)?)?;
+    let secure = scheme_of(url)?.0 == "https";
+    let port = match port {
+        None | Some("") => if secure { 443 } else { 80 },
+        Some(port) => port.parse().ok().filter(|p| *p > 0)?,
+    };
+    Some((secure, host_of(url)?.trim_matches(['[', ']']).to_string(), port))
+}
+
 /// The host of a website in lower case, without port or final dot.
 pub fn host_of(url: &str) -> Option<String> {
     let (host, _) = split_host_port(authority_of(url)?)?;
@@ -234,6 +245,18 @@ mod tests {
 
     fn is_search(input: &str) -> bool {
         web(input).starts_with("https://duckduckgo.com/?q=")
+    }
+
+    #[test]
+    fn servers_to_connect_to() {
+        let server = |url| server_of(url).map(|(secure, host, port)| format!("{secure} {host} {port}")).unwrap_or_default();
+        assert_eq!(server("https://Tides.example/a:5"), "true tides.example 443");
+        assert_eq!(server("http://user:1@a.com:8080/"), "false a.com 8080");
+        assert_eq!(server("https://[::1]:8443/"), "true ::1 8443");
+        assert_eq!(server("http://a.com:/"), "false a.com 80");
+        for bad in ["about:blank", "https://a.com:0/", "https://a.com:70000/", "https://a.com:x/", "file:///etc/hosts"] {
+            assert_eq!(server(bad), "", "{bad}");
+        }
     }
 
     #[test]
