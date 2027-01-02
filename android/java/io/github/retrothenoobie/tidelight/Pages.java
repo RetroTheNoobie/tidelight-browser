@@ -37,13 +37,12 @@ import org.json.JSONException;
 
 /** Makes the WebViews: their settings, and what they may ask of the browser. */
 final class Pages {
-    private static boolean workersReady;
+    private static final java.util.Set<String> WATCHED = new java.util.HashSet<>();
 
     private Pages() {}
 
     @SuppressLint("SetJavaScriptEnabled")
     static WebView make(BrowserActivity browser, Tab tab) {
-        watchWorkers();
         WebView web = new WebView(browser) {
             @Override
             public InputConnection onCreateInputConnection(EditorInfo info) {
@@ -53,6 +52,13 @@ final class Pages {
                 return keys;
             }
         };
+        String jar = App.isPrivate ? "" : Core.jar();
+        if (!Engine.setProfile(web, jar)) {
+            // An update of the WebView can't take it away, but a switch to another one could.
+            web.destroy();
+            return null;
+        }
+        watchWorkers(jar);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -132,12 +138,11 @@ final class Pages {
     }
 
     /** Requests of the workers that websites leave running don't pass through the page. */
-    private static void watchWorkers() {
-        if (workersReady) return;
-        workersReady = true;
+    private static void watchWorkers(String jar) {
+        if (!WATCHED.add(jar)) return;
         // Since Android 4.3 this only says that icons of sites are wanted.
         WebIconDatabase.getInstance().open(App.context.getCacheDir().getPath());
-        ServiceWorkerController workers = ServiceWorkerController.getInstance();
+        ServiceWorkerController workers = Engine.workers(jar);
         workers.getServiceWorkerWebSettings().setAllowFileAccess(false);
         workers.getServiceWorkerWebSettings().setAllowContentAccess(false);
         workers.setServiceWorkerClient(new ServiceWorkerClient() {

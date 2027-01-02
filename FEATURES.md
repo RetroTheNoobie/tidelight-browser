@@ -50,13 +50,13 @@ Tidelight for Android stands. Names of features describe them; looks, texts and 
 | 6 Downloads | Multi-part downloads, pause, resume, retry | done | Up to 8 connections. From private tabs Android downloads, in one part |
 | 6 Downloads | Downloads page with search, pause all, clear | done |  |
 | 6 Downloads | Open when done | done | While Tidelight is in front; Android allows no more |
-| 7 Looks | Themes, one for light and one for dark | to do |  |
-| 7 Looks | Theme maker with contrast check, import and export | to do |  |
-| 7 Looks | Accent color, densities | to do |  |
-| 7 Looks | Start page layouts with clock, notes, photo, pattern, or an own site | to do |  |
-| 7 Looks | Dark colors on websites | to do |  |
-| 7 Looks | CSS and JS per site | to do |  |
-| 7 Looks | Toolbar with buttons to choose | to do |  |
+| 7 Looks | Themes, one for light and one for dark | done | 12 of its own |
+| 7 Looks | Theme maker with contrast check, import and export | done | Shared as one line of text |
+| 7 Looks | Accent color, densities | done | The accent is made darker or lighter until it can be read |
+| 7 Looks | Start page layouts with clock, notes, photo, pattern, or an own site | done |  |
+| 7 Looks | Dark colors on websites | done | Needs Android 10; only while Tidelight is dark |
+| 7 Looks | CSS and JS per site | done | Not in private tabs. Scripts run in the page itself |
+| 7 Looks | Toolbar with buttons to choose | done | Up to four and the menu, at the top or the bottom |
 | 8 Extras | Local statistics | to do |  |
 | 8 Extras | Error page with network diagnostics | to do |  |
 | 8 Extras | Profiles | to do |  |

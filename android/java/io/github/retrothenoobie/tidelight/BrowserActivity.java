@@ -72,6 +72,11 @@ public class BrowserActivity extends Activity {
     private LinearLayout sides;
     private FrameLayout barPlace;
     private static final int PICK = 77;
+    static final int UNLOCK = 78;
+    /** An icon on the home screen: the tab that has the site already is used again. */
+    static final String SITE = "io.github.retrothenoobie.tidelight.SITE";
+    final Keys keys = new Keys(this);
+    private ImageView keyButton;
     private Picked picked;
     private int side;
     /** The other page of the split view, or null. */
@@ -134,6 +139,14 @@ public class BrowserActivity extends Activity {
         String url = addressIn(intent);
         if (url == null || url.isEmpty() || !Core.classify(url).equals("web") || Core.describe(url)[1].isEmpty()) return false;
         closePanels();
+        if (intent.getBooleanExtra(SITE, false)) {
+            for (Tab each : tabs.values()) {
+                if (!each.isEmpty() && Core.describe(each.url)[1].equals(Core.describe(url)[1])) {
+                    select(each.id);
+                    return true;
+                }
+            }
+        }
         if (tab != null && tab.isEmpty()) load(url);
         else newTab(url, 0);
         return true;
@@ -163,11 +176,28 @@ public class BrowserActivity extends Activity {
         if (tab != null && tab.web != null) tab.web.onResume();
         if (beside != null && beside.web != null) beside.web.onResume();
         tick();
+        if (!App.isPrivate) {
+            Vault.closed = this::hideVault;
+            if (Vault.isOpen()) Vault.used();
+            panels.vault.watch();
+        }
+    }
+
+    /** The vault closed: nothing of it stays on the screen. */
+    private void hideVault() {
+        for (View panel : openPanels) {
+            if (panel.getTag(R.id.vault) != null) {
+                closePanels();
+                return;
+            }
+        }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        panels.vault.rest();
+        if (!App.isPrivate) Vault.left();
         front = null;
         if (tab != null && tab.web != null) tab.web.onPause();
         if (beside != null && beside.web != null) beside.web.onPause();
@@ -256,6 +286,7 @@ public class BrowserActivity extends Activity {
 
         panelHolder = new FrameLayout(this);
         panelHolder.setVisibility(View.GONE);
+        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         screen = new FrameLayout(this);
         screen.setBackgroundColor(ui.back);
         screen.addView(window, Ui.FILL, Ui.FILL);
@@ -273,6 +304,42 @@ public class BrowserActivity extends Activity {
     /** Draws the start page anew after something about it changed. */
     void freshStart() {
         panels.fillStart(emptyView);
+    }
+
+    /** Whether the page has something that the vault could fill in. */
+    void showKey(boolean on) {
+        keyButton.setVisibility(on ? View.VISIBLE : View.GONE);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        return tab != null && openPanels.isEmpty() && keys.pressed(event) || super.dispatchKeyEvent(event);
+    }
+
+    /** What a shortcut of the keyboard asks for. */
+    void act(String what) {
+        List<Long> order = new ArrayList<>();
+        for (Core.TabInfo each : Core.tabs()) order.add(each.id);
+        int at = order.indexOf(tab.id);
+        switch (what) {
+            case "new": newTab("", 0); break;
+            case "close": close(tab.id); break;
+            case "reopen": if (!App.isPrivate && Core.closedTabs().length > 0) reopen(0); break;
+            case "next": select(order.get((at + 1) % order.size())); break;
+            case "last": select(order.get((at + order.size() - 1) % order.size())); break;
+            case "address": openAddress(); break;
+            case "reload": reloadOrStop(); break;
+            case "find": if (tab.web != null && tab.failure == null) openFind(); break;
+            case "mark": if (!App.isPrivate) bookmark(); break;
+            case "history": if (!App.isPrivate) open(panels.history()); break;
+            case "downloads": downloads.open(); break;
+            case "back": if (canGoBack()) back(); break;
+            case "forward": if (canGoForward()) forward(); break;
+            case "private": if (App.isPrivate) newTab("", 0); else panels.openPrivate(); break;
+            case "print": panels.extras.print(tab); break;
+            case "tabs": open(panels.tabs.view()); break;
+            default:
+        }
     }
 
     private void goHome() {
@@ -331,6 +398,9 @@ public class BrowserActivity extends Activity {
         site.addView(siteWarning);
         pill.addView(site, Ui.rest(Ui.WRAP));
         pill.setId(R.id.address);
+        keyButton = ui.button(R.drawable.ic_key, t("Fill in"), () -> panels.vault.openFor(tab));
+        keyButton.setVisibility(panels.vault.found.isEmpty() ? View.GONE : View.VISIBLE);
+        pill.addView(keyButton, ui.dp(40), ui.dp(46));
         reloadButton = ui.button(R.drawable.ic_reload, "Reload", this::reloadOrStop);
         pill.addView(reloadButton, ui.dp(46), ui.dp(46));
         pill.setOnClickListener(v -> openAddress());
@@ -444,6 +514,14 @@ public class BrowserActivity extends Activity {
                 failureView.addView(on);
             } else {
                 failureView.addView(ui.action("Try again", this::reloadOrStop), new LinearLayout.LayoutParams(Ui.WRAP, ui.dp(48)));
+                String behind = Core.behind(tab.failedUrl == null ? "" : tab.failedUrl);
+                if (!behind.isEmpty()) {
+                    // The link went through a service that counts clicks, and that is what failed or was blocked.
+                    TextView on = ui.text(t("Go straight to") + " " + Core.describe(behind)[1], 15, ui.accent);
+                    on.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), 0);
+                    on.setOnClickListener(v -> load(behind));
+                    failureView.addView(on, new LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP));
+                }
                 if (tab.checkable) {
                     String failed = tab.failedUrl;
                     TextView check = ui.text(t("Find out what is wrong"), 15, ui.accent);
@@ -512,7 +590,8 @@ public class BrowserActivity extends Activity {
     }
 
     /** The core has other tabs now: those of another workspace. */
-    void readTabs() {
+    /** Ends all pages, before something changes that they were made with. */
+    void forgetPages() {
         endSplit();
         closeFind();
         leaveFullscreen();
@@ -520,6 +599,10 @@ public class BrowserActivity extends Activity {
         for (Tab each : tabs.values()) each.destroy();
         tabs.clear();
         tab = null;
+    }
+
+    void readTabs() {
+        forgetPages();
         for (Core.TabInfo info : Core.tabs()) know(info);
         if (tabs.isEmpty()) newTab("", 0);
         else select(Core.activeTab());
@@ -540,6 +623,10 @@ public class BrowserActivity extends Activity {
         place.setVisibility(View.VISIBLE);
         if (other.web == null) {
             other.web = Pages.make(this, other);
+            if (other.web == null) {
+                noJar(other);
+                return;
+            }
             Bundle nap = other.nap;
             other.nap = null;
             if (nap == null || other.web.restoreState(nap) == null) Pages.open(other.web, other.url, "");
@@ -667,8 +754,18 @@ public class BrowserActivity extends Activity {
         if (openPanels.isEmpty()) web.requestFocus();
     }
 
+    /** Better no page than one with the sign-ins of another workspace. */
+    private void noJar(Tab other) {
+        other.failure = new String[] {t("This page didn't open"), t("This workspace has sign-ins of its own, and the Android System WebView of this phone can't keep them apart now. Update it, or turn that off for this workspace.")};
+        other.failedUrl = other.url;
+    }
+
     private void wake() {
         tab.web = Pages.make(this, tab);
+        if (tab.web == null) {
+            noJar(tab);
+            return;
+        }
         Bundle nap = tab.nap;
         tab.nap = null;
         if (nap == null || tab.web.restoreState(nap) == null) tab.web.loadUrl(tab.url);
@@ -727,6 +824,10 @@ public class BrowserActivity extends Activity {
     void openWindow(Tab opener, Message result) {
         Tab opened = add("", opener.id);
         opened.web = Pages.make(this, opened);
+        if (opened.web == null) {
+            noJar(opened);
+            return;
+        }
         opened.url = "about:blank";
         ((WebView.WebViewTransport) result.obj).setWebView(opened.web);
         result.sendToTarget();
@@ -782,6 +883,11 @@ public class BrowserActivity extends Activity {
         tab.progress = 0;
         if (tab.web == null) {
             tab.web = Pages.make(this, tab);
+            if (tab.web == null) {
+                noJar(tab);
+                changed(tab);
+                return;
+            }
             show(tab.web);
             rest(AWAKE);
         }
@@ -1067,6 +1173,10 @@ public class BrowserActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == UNLOCK) {
+            panels.vault.answered(result == RESULT_OK);
+            return;
+        }
         if (request == PICK && picked != null) {
             Picked then = picked;
             picked = null;

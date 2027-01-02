@@ -2,6 +2,9 @@ package io.github.retrothenoobie.tidelight;
 
 import android.os.Build;
 import android.util.Log;
+import android.webkit.CookieManager;
+import android.webkit.ServiceWorkerController;
+import android.webkit.WebStorage;
 import android.webkit.WebView;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
@@ -9,6 +12,8 @@ import java.lang.reflect.Proxy;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import org.chromium.support_lib_boundary.ProfileBoundaryInterface;
+import org.chromium.support_lib_boundary.ProfileStoreBoundaryInterface;
 import org.chromium.support_lib_boundary.ScriptHandlerBoundaryInterface;
 import org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface;
 import org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface;
@@ -76,6 +81,49 @@ final class Engine {
             Log.w("Tidelight", "The start script was refused", e);
             return null;
         }
+    }
+
+    /** Whether workspaces can have sign-ins of their own. */
+    static boolean hasProfiles() {
+        return can("MULTI_PROFILE");
+    }
+
+    /** Before anything else is done with it. False if the page must not be opened, as it would use the wrong sign-ins. */
+    static boolean setProfile(WebView web, String name) {
+        if (name.isEmpty()) return true;
+        if (!hasProfiles()) return false;
+        try {
+            profile(name);
+            of(web).setProfile(name);
+            return true;
+        } catch (RuntimeException e) {
+            Log.w("Tidelight", "The place for cookies was refused", e);
+            return false;
+        }
+    }
+
+    private static ProfileBoundaryInterface profile(String name) {
+        ProfileStoreBoundaryInterface store = as(ProfileStoreBoundaryInterface.class, factory.getProfileStore());
+        return as(ProfileBoundaryInterface.class, store.getOrCreateProfile(name));
+    }
+
+    /** The cookies of the open workspace. */
+    static CookieManager cookies() {
+        String name = Core.jar();
+        return name.isEmpty() || !hasProfiles() ? CookieManager.getInstance() : profile(name).getCookieManager();
+    }
+
+    static ServiceWorkerController workers(String name) {
+        return name.isEmpty() || !hasProfiles() ? ServiceWorkerController.getInstance() : profile(name).getServiceWorkerController();
+    }
+
+    /** Cookies and site data of a workspace, or of the common place. */
+    static void empty(String name) {
+        boolean common = name.isEmpty() || !hasProfiles();
+        CookieManager cookies = common ? CookieManager.getInstance() : profile(name).getCookieManager();
+        cookies.removeAllCookies(null);
+        cookies.flush();
+        (common ? WebStorage.getInstance() : profile(name).getWebStorage()).deleteAllData();
     }
 
     static boolean mute(WebView web, boolean muted) {

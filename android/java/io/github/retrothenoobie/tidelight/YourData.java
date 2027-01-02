@@ -11,9 +11,7 @@ import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.provider.Settings;
 import android.view.View;
-import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
-import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.webkit.WebViewDatabase;
 import android.widget.LinearLayout;
@@ -183,7 +181,7 @@ final class YourData {
                     browser.replace(browsing(which, what));
                 }).setNegativeButton(t("Cancel"), null).show()));
         list.addView(ui.toggle(0, t("History"), t("Also all tabs that you closed"), what[0], on -> what[0] = on));
-        list.addView(ui.toggle(0, t("Cookies and site data"), t("Signs you out of websites") + (all ? "" : ". " + t("Always all of them: Android's WebView can't delete them by time.")),
+        list.addView(ui.toggle(0, t("Cookies and site data"), t("Signs you out of websites, in all workspaces") + (all ? "" : ". " + t("Always all of them: Android's WebView can't delete them by time.")),
                 what[1], on -> what[1] = on));
         list.addView(ui.toggle(0, t("Cache"), t("Parts of pages kept to load faster") + (all ? "" : ". " + t("Always all of it: Android's WebView can't delete it by time.")),
                 what[2], on -> what[2] = on));
@@ -223,9 +221,8 @@ final class YourData {
             Pictures.forgetSince(since * 1000);
         }
         if (what[1]) {
-            CookieManager.getInstance().removeAllCookies(null);
-            CookieManager.getInstance().flush();
-            WebStorage.getInstance().deleteAllData();
+            Engine.empty("");
+            for (String jar : Core.jars()) if (Engine.hasProfiles()) Engine.empty(jar);
             GeolocationPermissions.getInstance().clearAll();
             WebViewDatabase.getInstance(browser).clearHttpAuthUsernamePassword();
         }
@@ -254,7 +251,7 @@ final class YourData {
     private void askToReset() {
         new AlertDialog.Builder(browser).setTitle(t("Reset the settings?"))
                 .setMessage(t("All settings become as they were at first. Your own themes, search engines, blocking rules, and what you chose for single sites "
-                        + "are deleted too; you can export them before. Bookmarks, history, tabs, notes, cookies and saved pages stay."))
+                        + "are deleted too; you can export them before. Bookmarks, history, tabs, notes, the vault, cookies and saved pages stay."))
                 .setPositiveButton(t("Reset"), (d, which) -> {
                     Core.resetSettings();
                     StartPage.dropPhoto();
@@ -264,7 +261,7 @@ final class YourData {
 
     private void askForAll() {
         new AlertDialog.Builder(browser).setTitle(t("Delete everything?"))
-                .setMessage(t("Tabs, bookmarks, history, notes, settings, saved pages, cookies and site data: Tidelight deletes all that it keeps, and closes. "
+                .setMessage(t("The vault with your passwords, tabs, bookmarks, history, notes, settings, saved pages, cookies and site data: Tidelight deletes all that it keeps, and closes. "
                         + "Unfinished downloads are canceled. Files that you downloaded stay on your phone."))
                 .setPositiveButton(t("Go on"), (d, which) -> new AlertDialog.Builder(browser).setTitle(t("Really everything?"))
                         .setMessage(t("This can't be undone. Your bookmarks are gone too, unless you exported them."))

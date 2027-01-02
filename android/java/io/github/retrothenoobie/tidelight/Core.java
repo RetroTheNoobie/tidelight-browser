@@ -466,6 +466,116 @@ final class Core {
         return one(156, line);
     }
 
+    /** The place of its own for cookies that the open workspace has, or nothing. */
+    static String jar() {
+        return one(120);
+    }
+
+    /** Those of all workspaces. */
+    static String[] jars() {
+        return ask(122);
+    }
+
+    static void setJar(boolean own) {
+        ask(121, flag(own));
+    }
+
+    /** Where a link of a tracker leads in the end, or nothing. */
+    static String behind(String url) {
+        return one(83, url);
+    }
+
+    // The vault
+
+    /** An entry as lists show it, without its secrets. */
+    static final class Secret {
+        long id;
+        String title;
+        String note;
+    }
+
+    static boolean vaultOpen(String text) {
+        return one(200, text).equals("1");
+    }
+
+    /** What has to be encrypted. */
+    static String vaultText() throws java.io.IOException {
+        String[] a = ask(201);
+        // Never write an empty vault over a full one because something failed.
+        if (a.length == 0) throw new java.io.IOException("The vault is closed");
+        return a[0];
+    }
+
+    static void vaultClose() {
+        ask(202);
+    }
+
+    static List<Secret> vaultList(String kind, String query) {
+        return secrets(ask(204, kind, query));
+    }
+
+    static List<Secret> vaultLogins(String url) {
+        return secrets(ask(208, url));
+    }
+
+    private static List<Secret> secrets(String[] a) {
+        List<Secret> all = new ArrayList<>();
+        for (int i = 0; i + 2 < a.length; i += 3) {
+            Secret secret = new Secret();
+            secret.id = Long.parseLong(a[i]);
+            secret.title = a[i + 1];
+            secret.note = a[i + 2];
+            all.add(secret);
+        }
+        return all;
+    }
+
+    /** Kind, title and fields. */
+    static String[] vaultGet(long id) {
+        return ask(205, "" + id);
+    }
+
+    /** Title and fields. Returns the identifier, or "!" and what is wrong. */
+    static String vaultSet(long id, String kind, String[] values) {
+        String[] args = new String[values.length + 2];
+        args[0] = "" + id;
+        args[1] = kind;
+        System.arraycopy(values, 0, args, 2, values.length);
+        String said = one(206, args);
+        return said.isEmpty() ? "!closed" : said;
+    }
+
+    static void vaultRemove(long id) {
+        ask(207, "" + id);
+    }
+
+    /** "new", "update" or nothing, and the identifier of the known one. */
+    static String[] vaultCompare(String url, String user, String password) {
+        String[] a = ask(209, url, user, password);
+        return a.length == 2 ? a : new String[] {"", "0"};
+    }
+
+    static String vaultFill(long id, String url) {
+        return one(210, "" + id, url);
+    }
+
+    static String vaultScript(String what, String url) {
+        return one(211, what, url);
+    }
+
+    static String vaultCsv() {
+        return one(212);
+    }
+
+    static String[] vaultImport(String text) {
+        return ask(213, text);
+    }
+
+    /** The place that passwords of a page belong to, or nothing where none may be used. */
+    static String vaultOrigin(String url) {
+        return one(214, url);
+    }
+
     // Downloads
 
     static final class Load {

@@ -5,7 +5,6 @@ import static io.github.retrothenoobie.tidelight.Words.t;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
-import android.webkit.CookieManager;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -330,7 +329,7 @@ final class Loader {
                 if (from >= 0) connection.setRequestProperty("Range", "bytes=" + from + "-" + (to > 0 ? "" + (to - 1) : ""));
                 if (!mark.isEmpty()) connection.setRequestProperty("If-Range", mark);
                 // For each address its own cookies, as the browser would send them.
-                String cookies = CookieManager.getInstance().getCookie(address);
+                String cookies = Engine.cookies().getCookie(address);
                 if (cookies != null) connection.setRequestProperty("Cookie", cookies);
                 // Only to the site itself; others don't need to know the page.
                 if (Core.describe(load.page)[1].equals(Core.describe(address)[1])) connection.setRequestProperty("Referer", load.page.split("#")[0]);

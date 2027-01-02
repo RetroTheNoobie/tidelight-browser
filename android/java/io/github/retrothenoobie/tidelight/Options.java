@@ -9,8 +9,6 @@ import android.os.Build;
 import android.provider.Settings;
 import android.text.format.DateUtils;
 import android.view.View;
-import android.webkit.CookieManager;
-import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -78,6 +76,7 @@ final class Options {
                         browser.applySettings();
                     }));
         }
+        list.addView(ui.row(R.drawable.ic_key, t("Vault"), t(Vault.exists() ? "Passwords, cards, addresses and texts" : "Off"), panels.vault::openHome));
         list.addView(ui.row(R.drawable.ic_clock, "Clear history", null, () -> panels.clearHistory(() -> {})));
         list.addView(ui.row(R.drawable.ic_close, "Delete cookies and site data", "Signs you out of websites", this::deleteSiteData));
         list.addView(ui.row(R.drawable.ic_layers, "Time Machine", TimeMachine.isOn() ? "On" : "Off", () -> browser.open(panels.machine.home())));
@@ -85,6 +84,8 @@ final class Options {
         panels.data.rows(list);
 
         list.addView(ui.section("Tidelight"));
+        list.addView(ui.row(0, t("Keyboard shortcuts"), null, () -> browser.open(browser.keys.view(panels))));
+        list.addView(ui.row(R.drawable.ic_reload, t("Look for a new version"), t("Asks GitHub, only when you tap this"), panels.extras::checkUpdate));
         list.addView(ui.row(R.drawable.ic_info, "About & licenses", "Version " + panels.version(), () -> browser.open(panels.about())));
         page.addView(ui.scroll(list), Panels.fill());
         return page;
@@ -126,7 +127,7 @@ final class Options {
                 .show();
     }
 
-    private void openDefaultApps() {
+    void openDefaultApps() {
         try {
             browser.startActivity(new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS));
         } catch (ActivityNotFoundException e) {
@@ -137,11 +138,9 @@ final class Options {
     private void deleteSiteData() {
         new AlertDialog.Builder(browser)
                 .setTitle("Delete cookies and site data?")
-                .setMessage("You will be signed out of websites.")
+                .setMessage(t(Core.jar().isEmpty() ? "You will be signed out of websites." : "You will be signed out of websites in this workspace."))
                 .setPositiveButton("Delete", (d, which) -> {
-                    CookieManager.getInstance().removeAllCookies(null);
-                    CookieManager.getInstance().flush();
-                    WebStorage.getInstance().deleteAllData();
+                    Engine.empty(Core.jar());
                     WebView any = new WebView(browser);
                     any.clearCache(true);
                     any.destroy();
@@ -222,7 +221,7 @@ final class Options {
         });
     }
 
-    private View privacy() {
+    View privacy() {
         LinearLayout page = panels.page("Privacy");
         LinearLayout list = ui.column();
         String level = Core.privacyLevel();
@@ -281,6 +280,8 @@ final class Options {
             siteChoice(list, R.drawable.ic_moon, t("Dark colors"), url, "dark", new String[] {"", t("As everywhere"), "1", t("Always, while Tidelight is dark"), "0", t("Never")},
                     tab, browser::applySettings);
         }
+        list.addView(ui.row(R.drawable.ic_home, t("Add to home screen"), null, () -> panels.extras.toHome(tab)));
+        list.addView(ui.row(R.drawable.ic_print, t("Print"), t("Or save as PDF"), () -> panels.extras.print(tab)));
         list.addView(ui.row(R.drawable.ic_palette, t("Your styles (CSS)"), Core.siteValue(url, "css").isEmpty() ? null : t("In use"), () -> browser.open(code(tab, "css"))));
         list.addView(ui.row(R.drawable.ic_code, t("Your script (JavaScript)"), Core.siteValue(url, "js").isEmpty() ? null : t("In use"), () -> browser.open(code(tab, "js"))));
         page.addView(ui.scroll(list), Panels.fill());

@@ -91,7 +91,7 @@ const BUTTONS: [&str; 7] = ["back", "forward", "home", "new", "mark", "share", "
 const MOST_BUTTONS: usize = 4;
 
 /// What a reset of the settings leaves alone: it belongs to the person or to the tabs.
-const KEPT: [&str; 3] = ["notes", "space", "asked_notes"];
+const KEPT: [&str; 5] = ["notes", "space", "asked_notes", "jars", "welcomed"];
 
 fn check(key: &str) -> Option<&'static Check> {
     KEYS.iter().find(|(name, _)| *name == key).map(|(_, check)| check)
@@ -388,7 +388,8 @@ impl Browser {
         if self.private {
             return;
         }
-        self.settings.retain(|key, _| KEPT.contains(&key.as_str()));
+        // Without `jar:` a workspace would mix its sign-ins with those of the others.
+        self.settings.retain(|key, _| KEPT.contains(&key.as_str()) || key.starts_with("jar:"));
         self.allowed.clear();
         let _ = std::fs::remove_file(self.file("rules.txt"));
         self.dirty.settings = true;

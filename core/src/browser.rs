@@ -561,7 +561,12 @@ impl Browser {
     pub fn name_space(&mut self, name: &str) -> bool {
         let free = !self.load_spaces().iter().any(|s| s.0 == name.trim());
         if free {
+            let jar = self.jar().to_string();
+            self.drop_jar(&self.get("space").to_string());
             self.set("space", name.trim());
+            if !jar.is_empty() {
+                self.set(&format!("jar:{}", name.trim()), &jar);
+            }
         }
         free
     }
@@ -569,7 +574,38 @@ impl Browser {
     pub fn delete_space(&mut self, name: &str) -> bool {
         let mut spaces = self.load_spaces();
         spaces.retain(|s| s.0 != name);
-        self.write_spaces(&spaces)
+        let done = self.write_spaces(&spaces);
+        if done {
+            self.drop_jar(name);
+        }
+        done
+    }
+
+    /// The name of the place for cookies and site data that the open workspace has for itself, or nothing when it
+    /// uses the common one.
+    pub fn jar(&self) -> &str {
+        self.get(&format!("jar:{}", self.get("space")))
+    }
+
+    pub fn jars(&self) -> Vec<String> {
+        self.settings.iter().filter(|(key, _)| key.starts_with("jar:")).map(|(_, jar)| jar.clone()).collect()
+    }
+
+    fn drop_jar(&mut self, space: &str) {
+        self.settings.remove(&format!("jar:{space}"));
+        self.dirty.settings = true;
+    }
+
+    pub fn set_jar(&mut self, own: bool) {
+        let space = self.get("space").to_string();
+        if !own {
+            self.drop_jar(&space);
+        } else if self.jar().is_empty() {
+            // Never a number twice: an old place may still hold the sign-ins of another workspace.
+            let next = self.get("jars").parse::<u64>().unwrap_or(0) + 1;
+            self.set("jars", &next.to_string());
+            self.set(&format!("jar:{space}"), &format!("space{next}"));
+        }
     }
 
     // What holds for one site only: text size, colours, styles
@@ -1611,5 +1647,28 @@ mod tests {
         fs::create_dir_all(&folder.0).unwrap();
         save(&mut b);
         assert_eq!(folder.open().get("a"), "b");
+    }
+
+    #[test]
+    fn workspaces_with_sign_ins_of_their_own() {
+        let dir = std::env::temp_dir().join(format!("tidelight-{}-jars", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut b = Browser::open(&dir, false);
+        b.new_tab("https://a.example/", 0);
+        assert_eq!(b.jar(), "");
+        assert!(b.open_space("Work"));
+        b.set_jar(true);
+        b.set_jar(true);
+        assert_eq!(b.jar(), "space1");
+        assert!(b.name_space("Office"));
+        assert_eq!((b.jar(), b.get("jar:Work")), ("space1", ""));
+        b.new_tab("https://b.example/", 0);
+        assert!(b.open_space(""));
+        assert_eq!(b.jar(), "", "the first workspace keeps the common place");
+        assert!(b.delete_space("Office"));
+        assert!(b.open_space("Office"));
+        assert_eq!(b.jar(), "");
+        b.set_jar(true);
+        assert_eq!(b.jar(), "space2", "not the place of the deleted one");
     }
 }

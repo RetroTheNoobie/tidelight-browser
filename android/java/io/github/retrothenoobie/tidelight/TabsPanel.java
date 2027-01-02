@@ -207,8 +207,8 @@ final class TabsPanel {
         String title = tab.name();
         String note = host.isEmpty() ? null : tab.web == null ? host + " · " + t("asleep") : host;
         LinearLayout row = ui.row(0, title, note, null);
-        row.setMinimumHeight(ui.dp(pictures ? 44 : 62));
-        row.setPadding(ui.dp(pictures ? 10 : 16), ui.dp(pictures ? 2 : 6), ui.dp(pictures ? 0 : 4), ui.dp(pictures ? 2 : 6));
+        row.setMinimumHeight(ui.dp(pictures ? 50 : 62));
+        row.setPadding(ui.dp(pictures ? 12 : 16), ui.dp(pictures ? 7 : 6), ui.dp(pictures ? 0 : 4), ui.dp(pictures ? 2 : 6));
         Bitmap icon = Pictures.icon(tab.url);
         if (icon != null) {
             ImageView image = new ImageView(browser);
@@ -402,13 +402,21 @@ final class TabsPanel {
                 return true;
             });
         }));
+        if (Engine.hasProfiles()) {
+            list.addView(ui.toggle(R.drawable.ic_person, t("Sign-ins of its own"), t("In this workspace websites don't know who you are in the others"),
+                    !Core.jar().isEmpty(), this::ownJar));
+        } else {
+            list.addView(panels.note(t("Sign-ins for each workspace need a newer Android System WebView.")));
+        }
         for (int i = 1; i + 1 < all.length; i += 2) {
             String name = all[i];
             LinearLayout row = ui.row(R.drawable.ic_folder, name(name), all[i + 1].equals("1") ? t("1 tab") : t("%s tabs").replace("%s", all[i + 1]), () -> change(name));
             row.addView(ui.button(R.drawable.ic_close, t("Delete") + " " + name(name), () -> new AlertDialog.Builder(browser)
                     .setTitle(t("Delete this workspace and its tabs?"))
                     .setPositiveButton(t("Delete"), (d, which) -> {
+                        String jar = Core.get("jar:" + name, "");
                         Core.deleteSpace(name);
+                        if (!jar.isEmpty() && Engine.hasProfiles()) Engine.empty(jar);
                         browser.replace(spaces());
                     }).setNegativeButton(t("Cancel"), null).show()), ui.dp(48), ui.dp(48));
             list.addView(row);
@@ -427,6 +435,21 @@ final class TabsPanel {
 
     private static String name(String space) {
         return space.isEmpty() ? t("First workspace") : space;
+    }
+
+    private void ownJar(boolean own) {
+        new AlertDialog.Builder(browser).setTitle(t(own ? "Give this workspace sign-ins of its own?" : "Use the common sign-ins again?"))
+                .setMessage(t(own ? "You start signed out here, and the pages that are open load again. Cookies and site data are kept apart from now on; history and bookmarks are not."
+                        : "Cookies and site data of this workspace are deleted, and the pages that are open load again."))
+                .setPositiveButton(t("OK"), (d, which) -> {
+                    String old = Core.jar();
+                    browser.closePanels();
+                    browser.forgetPages();
+                    Core.setJar(own);
+                    if (!own && !old.isEmpty()) Engine.empty(old);
+                    App.saveNow();
+                    browser.readTabs();
+                }).setNegativeButton(t("Cancel"), (d, which) -> browser.replace(spaces())).setOnCancelListener(d -> browser.replace(spaces())).show();
     }
 
     private void change(String name) {

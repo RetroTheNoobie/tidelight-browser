@@ -71,6 +71,15 @@ final class StartPage {
         else start.addView(new View(browser), Ui.wide(ui.dp(24)));
         if (hasClock()) clock(start);
         if (layout.equals("calm")) title(start, "Tidelight", t("Tap the bar below to search or open a site."));
+        if (Extras.isNew()) {
+            LinearLayout row = ui.row(R.drawable.ic_bolt, t("New here?"), t("The first steps with Tidelight"), () -> browser.open(browser.panels.extras.welcome()));
+            row.addView(ui.button(R.drawable.ic_close, t("Put away"), () -> {
+                Core.set("welcomed", "1");
+                App.saveSoon();
+                fill(start);
+            }), ui.dp(48), ui.dp(48));
+            start.addView(row);
+        }
         if (hasNotes()) notes(start);
         List<Core.Page> marks = Core.bookmarks();
         if (marks.isEmpty()) return;
