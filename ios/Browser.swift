@@ -212,12 +212,19 @@ final class Browser: ObservableObject {
         if let rules { content.remove(rules) }
         rules = nil
         guard Core.get("block", "1") != "0", let path = Bundle.main.path(forResource: "blocklist", ofType: "txt"), let list = try? String(contentsOfFile: path, encoding: .utf8) else { return then() }
-        var out: [[String: Any]] = list.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !$0.hasPrefix("#") }.map {
-            ["trigger": ["url-filter": "^[^:]+://([^/:]*\\.)?" + $0.replacingOccurrences(of: ".", with: "\\.") + "[:/]", "load-type": ["third-party"]], "action": ["type": "block"]]
+        var out = [[String: Any]]()
+        for line in list.components(separatedBy: .newlines) {
+            let host = line.trimmingCharacters(in: .whitespaces)
+            if host.isEmpty || host.hasPrefix("#") { continue }
+            let filter = "^[^:]+://([^/:]*\\.)?" + host.replacingOccurrences(of: ".", with: "\\.") + "[:/]"
+            let trigger: [String: Any] = ["url-filter": filter, "load-type": ["third-party"]]
+            out.append(["trigger": trigger, "action": ["type": "block"]])
         }
         let allowed = Core.allowedSites()
         if !allowed.isEmpty {
-            out.append(["trigger": ["url-filter": ".*", "if-domain": allowed.map { "*" + ($0.split(separator: ":").first ?? "") }], "action": ["type": "ignore-previous-rules"]])
+            let sites = allowed.map { (site: String) -> String in "*" + (site.components(separatedBy: ":").first ?? site) }
+            let trigger: [String: Any] = ["url-filter": ".*", "if-domain": sites]
+            out.append(["trigger": trigger, "action": ["type": "ignore-previous-rules"]])
         }
         let json = String(decoding: (try? JSONSerialization.data(withJSONObject: out)) ?? Data(), as: UTF8.self)
         WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "tidelight", encodedContentRuleList: json) { [self] made, error in

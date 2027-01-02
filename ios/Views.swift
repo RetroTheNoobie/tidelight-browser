@@ -6,7 +6,10 @@ import WebKit
 struct Look {
     let back, surface, text, quiet, accent, onAccent, line, warning: Color
     private init(_ c: [UInt32]) {
-        let v = c.map { Color(red: Double($0 >> 16 & 255) / 255, green: Double($0 >> 8 & 255) / 255, blue: Double($0 & 255) / 255) }
+        let v = c.map { (n: UInt32) -> Color in
+            let r = Double((n >> 16) & 255), g = Double((n >> 8) & 255), b = Double(n & 255)
+            return Color(red: r / 255, green: g / 255, blue: b / 255)
+        }
         (back, surface, text, quiet, accent, onAccent, line, warning) = (v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7])
     }
     static let light = Look([0xEAF1F0, 0xFFFFFF, 0x102A2D, 0x506769, 0x0B6B70, 0xFFFFFF, 0xCFDDDC, 0xA8321A])
@@ -219,14 +222,17 @@ struct Horizon: View {
                 let r = radius * (1 + Double(ring) * 0.22)
                 var half = Path()
                 half.addArc(center: CGPoint(x: middle, y: sea), radius: r, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
-                c.fill(half, with: .color(look.accent.opacity(ring == 0 ? 1 : Double(0x30 - ring * 0x0C) / 255)))
+                let strength: Double = ring == 0 ? 1 : Double(0x30 - ring * 0x0C) / 255
+                c.fill(half, with: .color(look.accent.opacity(strength)))
             }
             for (i, width) in [2.1, 1.5, 1.05, 0.6, 0.25].enumerated() {
                 let y = sea + 9 + Double(i) * size.height * 0.075
                 var line = Path()
                 line.move(to: CGPoint(x: middle - radius * width, y: y))
                 line.addLine(to: CGPoint(x: middle + radius * width, y: y))
-                c.stroke(line, with: .color(i == 0 ? look.quiet : look.accent.opacity(Double(0xD0 - i * 0x20) / 255)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                let strength = Double(0xD0 - i * 0x20) / 255
+                let color: Color = i == 0 ? look.quiet : look.accent.opacity(strength)
+                c.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
             }
         }.frame(height: 150).accessibilityHidden(true)
     }
