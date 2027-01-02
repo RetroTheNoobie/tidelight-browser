@@ -51,7 +51,7 @@ public class BrowserActivity extends Activity {
     Ui ui;
     Permissions permissions;
     Downloads downloads;
-    private Panels panels;
+    Panels panels;
 
     private final Map<Long, Tab> tabs = new LinkedHashMap<>();
     private Tab tab;
@@ -146,6 +146,7 @@ public class BrowserActivity extends Activity {
         if (tab != null && tab.web != null) tab.web.onPause();
         CookieManager.getInstance().flush();
         App.saveNow();
+        TimeMachine.noteDay();
     }
 
     @Override
@@ -656,6 +657,10 @@ public class BrowserActivity extends Activity {
         }
         openPanels.push(panel);
         panelHolder.addView(panel, Ui.FILL, Ui.FILL);
+    }
+
+    boolean hasPanel() {
+        return !openPanels.isEmpty();
     }
 
     private static ScrollView scrollIn(View view) {

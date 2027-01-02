@@ -24,7 +24,13 @@ Used under the MIT License, below. It includes:
 - character tables, Copyright (c) 1991-2024 Unicode, Inc. (Unicode License V3, below)
 
 
-3. Five small interfaces of the Chromium project (org.chromium.support_lib_boundary)
+3. miniz_oxide 0.8.9 and adler2 2.0.1
+https://github.com/Frommi/miniz_oxide
+Copyright (c) 2017 Frommi, 2020 oyvindln (MIT), Copyright (c) Jonas Schievink (MIT)
+Used under the MIT License, below.
+
+
+4. Five small interfaces of the Chromium project (org.chromium.support_lib_boundary)
 https://chromium.googlesource.com/chromium/src
 Used under the BSD License, below.
 

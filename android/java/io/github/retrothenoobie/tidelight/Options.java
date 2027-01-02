@@ -67,6 +67,7 @@ final class Options {
         }
         list.addView(ui.row(R.drawable.ic_clock, "Clear history", null, () -> panels.clearHistory(() -> {})));
         list.addView(ui.row(R.drawable.ic_close, "Delete cookies and site data", "Signs you out of websites", this::deleteSiteData));
+        list.addView(ui.row(R.drawable.ic_layers, "Time Machine", TimeMachine.isOn() ? "On" : "Off", () -> browser.open(panels.machine.home())));
 
         list.addView(ui.section("Tidelight"));
         list.addView(ui.row(R.drawable.ic_info, "About & licenses", "Version " + panels.version(), () -> browser.open(panels.about())));
@@ -75,7 +76,7 @@ final class Options {
     }
 
     /** `values` holds identifier and name of each choice, one after the other. */
-    private void choice(LinearLayout list, int icon, String title, String key, String otherwise, String[] values, Runnable then, Supplier<View> again) {
+    void choice(LinearLayout list, int icon, String title, String key, String otherwise, String[] values, Runnable then, Supplier<View> again) {
         String now = Core.get(key, otherwise);
         String[] names = new String[values.length / 2];
         int chosen = 0;

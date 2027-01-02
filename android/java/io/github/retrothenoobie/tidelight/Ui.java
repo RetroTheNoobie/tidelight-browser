@@ -189,6 +189,15 @@ final class Ui {
         return row;
     }
 
+    /** Changes the quieter text of a row. */
+    static void note(LinearLayout row, CharSequence text) {
+        for (int i = 0; i < row.getChildCount(); i++) {
+            if (!(row.getChildAt(i) instanceof LinearLayout)) continue;
+            LinearLayout texts = (LinearLayout) row.getChildAt(i);
+            if (texts.getChildCount() > 1) ((TextView) texts.getChildAt(1)).setText(text);
+        }
+    }
+
     interface Changed {
         void to(boolean on);
     }

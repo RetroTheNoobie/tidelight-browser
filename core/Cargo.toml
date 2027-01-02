@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 # Only the types of Java's native interface. 0.3.0 has no dependencies of its own.
 jni-sys = "=0.3.0"
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 
 [profile.release]
 opt-level = "s"

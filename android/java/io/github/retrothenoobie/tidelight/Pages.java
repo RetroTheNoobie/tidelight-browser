@@ -188,6 +188,7 @@ final class Pages {
             if (view != tab.web) return;
             tab.loading = false;
             hideNames(view);
+            browser.panels.machine.settled(tab);
             // For what the page adds later.
             for (int wait : new int[] {1500, 5000}) view.postDelayed(() -> hideNames(view), wait);
             browser.changed(tab);

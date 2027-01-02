@@ -18,6 +18,7 @@ SITE = 'http://10.0.2.2:8765'
 SHOTS = 'dist/shots'
 FILE = b'tide table\n' * 500
 requests = []
+tides = 0
 uploads = []
 
 
@@ -44,6 +45,8 @@ PAGES = {
     '/ads': page('Advert page', '<p class="tide-advert">Buy a boat now</p><p id=later></p><p>Calm sea today.'
                  '<img src="/tracker/t.png?x=1"><script>setTimeout(function(){var p=document.createElement("p");p.className="late-advert";'
                  'p.textContent="Buy an anchor";document.body.appendChild(p)},900)</script>'),
+    '/sign': page('Sign page', '<p>Please sign in<input type=password>'),
+    '/typed': page('Typing page', '<p>Write here<p><input style="font-size:24px" placeholder="Your note">'),
     '/files': page('Files page', '<p><a href="/tides.bin">Get the file</a>'),
     '/secret': page('Secretpage', '<script>document.cookie="secretmark=1;max-age=99999";localStorage.secretmark="secretmark"</script>'),
 }
@@ -58,8 +61,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        global tides
         requests.append((self.server.server_port, self.path, self.headers.get('User-Agent', '')))
-        if self.path == '/tides.bin':
+        if self.path == '/tide-table':
+            tides += 1
+            self.answer(page('Tide table', '<p>Updated %d times<p>Same as ever<p><a href="/two?token=hush">The lighthouse</a><script>'
+                             'document.title="Scripted"</script>' % tides))
+        elif self.path == '/tides.bin':
             self.answer(FILE, 'application/octet-stream', [('Content-Disposition', 'attachment; filename="tides.bin"')])
         elif self.path in PAGES:
             self.answer(PAGES[self.path])
@@ -124,6 +132,7 @@ def find(what, items):
 
 def wait(what, seconds=30):
     end = time.time() + seconds
+    nudge = time.time() + 7
     while True:
         items = screen()
         # Android's own message about a slow emulator is not about this app.
@@ -133,6 +142,12 @@ def wait(what, seconds=30):
         item = find(what, items)
         if item:
             return item
+        if time.time() > nudge and find('Menu', items) and find('Reload', items):
+            # Android sometimes goes on telling the texts of the page before. Covering the page wakes it up.
+            nudge = time.time() + 7
+            tap_at(find('Menu', items))
+            back()
+            continue
         if time.time() > end:
             shot('failed')
             raise AssertionError('"%s" is not on the screen, but: %s' % (what, [t for i in items for t in i[:2] if t]))
@@ -190,6 +205,20 @@ def swipe_up():
     width, height = map(int, re.findall(r'(\d+)x(\d+)', shell('wm size'))[-1])
     shell('input swipe %d %d %d %d 300' % (width // 2, height * 3 // 4, width // 2, height // 4))
     time.sleep(1)
+
+
+def close_panels():
+    for _ in range(6):
+        if find('Menu', screen()):
+            return
+        back()
+    raise AssertionError('The page does not come back')
+
+
+def toast_or(text):
+    # Messages of Android vanish and are not in the picture of the screen, so the list tells.
+    time.sleep(3)
+    return wait(text)
 
 
 def scroll_to(what, up=False):
@@ -501,10 +530,7 @@ def main(apk):
     wait('these do nothing here')
     wait('+js(x)')
     tap('OK')
-    for _ in range(4):
-        if find('Menu', screen()):
-            break
-        back()
+    close_panels()
     # Blocking was turned off for this site above.
     tap('Menu')
     tap('Block ads on this site')
@@ -519,6 +545,72 @@ def main(apk):
     tap('Menu')
     wait('1 blocked on this page')
     tap('Settings')
+
+    step('keeps copies of pages only when it may')
+    scroll_to('Time Machine')
+    tap('Time Machine')
+    wait('Private tabs, typed text')
+    data = '/data/data/' + APP
+    if api < 30 or 'root' in adb('root', check=False):
+        adb('wait-for-device')
+        time.sleep(1)
+        assert 'timemachine' not in shell('ls %s/files' % data), 'it is off and wrote something'
+    tap('Save pages')
+    tap('Only when you ask')
+    tap('Close')
+    close_panels()
+    for path, title, message in (('/sign', 'Please sign in', 'never saved'), ('/tide-table', 'Updated 1 times', 'Saved in'),
+                                 ('/tide-table', 'Updated 2 times', 'Saved in')):
+        visit(path, title)
+        menu('Time Machine')
+        tap('Save this page now')
+        saw = toast_or('Saved sites' if message == 'Saved in' else 'Save this page now')
+        close_panels()
+    visit('/typed', 'Write here')
+    tap('Your note')
+    shell('input text secretnote')
+    time.sleep(1)
+    back()
+    menu('Time Machine')
+    tap('Save this page now')
+    time.sleep(4)
+    close_panels()
+    menu('Time Machine')
+    wait('2 copies')
+    shot('time-machine')
+    if 'timemachine' in shell('ls %s/files' % data):
+        assert not shell('grep -rl secretnote %s/files/timemachine' % data).strip()
+
+    step('shows a copy without internet and without scripts, and what changed')
+    shell('svc wifi disable; svc data disable')
+    tap('10.0.2.2')
+    wait('Tide table')
+    tap_at([i for i in screen() if i[0] and 'Tide table' in i[0]][0])
+    wait('Updated 2 times')
+    shot('copy')
+    tap('Links')
+    wait('The lighthouse')
+    absent('hush')
+    tap('Compare')
+    wait('Compare with')
+    tap_at([i for i in screen() if re.search(r'20\d\d', i[0] or '') and i[0] != 'Compare with'][0])
+    wait('− Updated 1 times')
+    wait('+ Updated 2 times')
+    shot('changes')
+    tap('Appearance')
+    time.sleep(3)
+    shot('divider')
+    shell('svc wifi enable; svc data enable')
+    close_panels()
+    menu('Time Machine')
+    scroll_to('Tabs of another day')
+    scroll_to('Delete all copies')
+    tap('Delete all copies')
+    tap('DELETE') if find('DELETE', screen()) else tap('Delete')
+    time.sleep(2)
+    close_panels()
+    visit('/ads', 'Calm sea today')
+    menu('Settings')
 
     step('changes the theme and keeps the tabs')
     tap('Theme')

@@ -531,6 +531,28 @@ impl Browser {
         self.dirty.lists = true;
     }
 
+    pub fn is_private(&self) -> bool {
+        self.private
+    }
+
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    /// A setting that holds names with spaces between them.
+    fn words(&self, key: &str) -> Vec<String> {
+        self.get(key).split_whitespace().map(|w| w.trim_start_matches("www.").to_ascii_lowercase()).collect()
+    }
+
+    pub fn time_machine(&self) -> crate::timemachine::Choice {
+        crate::timemachine::Choice { mode: self.get("tm").into(), watched: self.words("tm_watched"), never: self.words("tm_never") }
+    }
+
+    /// In bytes.
+    pub fn time_machine_limit(&self) -> u64 {
+        self.get("tm_limit").parse::<u64>().unwrap_or(250).clamp(50, 4000) << 20
+    }
+
     pub fn allowed_sites(&self) -> impl Iterator<Item = &String> {
         self.allowed.iter()
     }

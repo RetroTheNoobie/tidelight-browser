@@ -23,10 +23,12 @@ public final class App extends Application {
 
     /** Whether this process is the one of the private tabs. */
     static boolean isPrivate;
+    static Context context;
 
     @Override
     public void onCreate() {
         super.onCreate();
+        context = this;
         isPrivate = HAS_PRIVATE && getProcessName().endsWith(":private");
         if (isPrivate) {
             wipePrivate(this);
@@ -34,6 +36,7 @@ public final class App extends Application {
         }
         Core.start(getFilesDir().getPath(), isPrivate);
         Lists.read();
+        TimeMachine.tidy();
     }
 
     /** Writes changes to the storage a moment later, many at once. */

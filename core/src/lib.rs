@@ -7,7 +7,9 @@ mod browser;
 mod filters;
 mod lists;
 mod scripts;
+mod sha256;
 mod store;
+mod timemachine;
 mod wire;
 
 use std::panic::catch_unwind;
@@ -20,6 +22,7 @@ use jni_sys::{jbyte, jbyteArray, jclass, jint, JNIEnv};
 use address::{Link, Target, ENGINES};
 use browser::{flag, Browser};
 use filters::Filters;
+use timemachine::{Machine, Saved};
 
 /// The public lists, apart from the browser: making them takes a moment, and asking them is done on many threads.
 static FILTERS: Mutex<Option<Arc<Filters>>> = Mutex::new(None);
@@ -29,6 +32,68 @@ static WRITING: Mutex<()> = Mutex::new(());
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The operations of the Time Machine. Most of them read or write many files, so none is for the thread
+/// that draws, and the browser isn't held up meanwhile.
+fn time_machine(op: i32, args: &[String]) -> Vec<String> {
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let text = |i: usize| args.get(i).map_or("", String::as_str);
+    let id = text(0).parse::<u64>().unwrap_or(0);
+    let yes = |value: bool| vec![flag(value).to_string()];
+    if op == 75 {
+        return vec![timemachine::CAPTURE.into()];
+    }
+    let (dir, choice, limit, tabs) = match lock(&BROWSER).as_ref() {
+        // Private tabs never get here.
+        Some(b) if !b.is_private() => {
+            let tabs: Vec<_> = if op == 73 { b.tabs().iter().map(|t| (t.url.clone(), t.title.clone())).collect() } else { Vec::new() };
+            (b.dir().to_path_buf(), b.time_machine(), b.time_machine_limit(), tabs)
+        }
+        _ => return Vec::new(),
+    };
+    // Whether a page would be saved: address, and 1 when the person asks for it. The reason if not.
+    if op == 60 {
+        return vec![timemachine::refusal(text(0), &choice, text(1) == "1").into()];
+    }
+    let _one = lock(&ONE_AT_A_TIME);
+    let machine = Machine::new(&dir);
+    match op {
+        // Address, title, answer of the script, file of the web archive, and 1 when the person asks for it.
+        61 => {
+            let refused = timemachine::refusal(text(0), &choice, text(4) == "1");
+            if !refused.is_empty() {
+                return vec![refused.into()];
+            }
+            let saved = machine.save(text(0), text(1), text(2), Path::new(text(3)), limit, now());
+            vec![match saved {
+                Saved::New(_) => "saved",
+                Saved::Same => "same",
+                Saved::Typed => "typed",
+                Saved::Sensitive => "sensitive",
+                Saved::Failed => "failed",
+            }
+            .into()]
+        }
+        62 => machine.sites().into_iter().flat_map(|(site, count, at)| [site, count.to_string(), at.to_string()]).collect(),
+        63 => machine.copies(text(0)).into_iter().flat_map(|c| [c.id.to_string(), c.url, c.title, c.at.to_string()]).collect(),
+        64 => yes(machine.open(id, Path::new(text(1)))),
+        65 => vec![machine.text(id)],
+        66 => machine.things(id).into_iter().flat_map(|(kind, url, name)| [kind, url, name]).collect(),
+        67 => {
+            let (old, new) = (machine.text(id), machine.text(text(1).parse().unwrap_or(0)));
+            timemachine::compare(&old, &new).into_iter().map(|(sign, line)| format!("{sign}{line}")).collect()
+        }
+        68 => yes(machine.delete_one(id)),
+        69 => yes(machine.clear()),
+        70 => vec![machine.size().to_string()],
+        // How many parts each day has, then the parts: day, and address and title of each tab.
+        71 => machine.days().into_iter().flat_map(|d| std::iter::once(d.len().to_string()).chain(d)).collect(),
+        72 => yes(machine.delete_site(text(0))),
+        73 => yes(machine.note_day(text(0), tabs.into_iter(), &choice)),
+        74 => yes(machine.shrink(limit).is_ok()),
+        _ => Vec::new(),
+    }
 }
 
 /// The numbers are the same as in `Core.java`.
@@ -103,6 +168,7 @@ fn run(op: i32, args: &[String]) -> Vec<String> {
             return vec![scripts::hide(&selectors)];
         }
         47 => return vec![scripts::NAMES.into()],
+        60..=75 => return time_machine(op, args),
         _ => {}
     }
 

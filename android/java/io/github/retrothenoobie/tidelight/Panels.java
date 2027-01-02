@@ -32,11 +32,13 @@ final class Panels {
     private final BrowserActivity browser;
     private final Ui ui;
     final Options options;
+    final TimeMachine machine;
 
     Panels(BrowserActivity browser) {
         this.browser = browser;
         this.ui = browser.ui;
         this.options = new Options(browser, this);
+        this.machine = new TimeMachine(browser, this);
     }
 
     /** A page of our own with a title. Its content goes below. */
@@ -186,6 +188,7 @@ final class Panels {
             entry(sheet, R.drawable.ic_moon, "New private tab", this::openPrivate);
             entry(sheet, R.drawable.ic_star, "Bookmarks", () -> browser.open(bookmarks()));
             entry(sheet, R.drawable.ic_clock, "History", () -> browser.open(history()));
+            if (TimeMachine.isOn()) entry(sheet, R.drawable.ic_layers, "Time Machine", () -> browser.open(machine.home()));
         }
         entry(sheet, R.drawable.ic_download, "Downloads", browser.downloads::open);
         if (site) {

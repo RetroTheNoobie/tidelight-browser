@@ -228,6 +228,103 @@ final class Core {
         ask(51);
     }
 
+    // Time Machine. All but the first two take a moment.
+
+    /** Why a page is not saved, or nothing. */
+    static String copyRefusal(String url, boolean asked) {
+        return one(60, url, flag(asked));
+    }
+
+    /** The script that reads a page. */
+    static String capture() {
+        return one(75);
+    }
+
+    static String saveCopy(String url, String title, String seen, String file, boolean asked) {
+        return one(61, url, title, seen, file, flag(asked));
+    }
+
+    /** Site, number of copies, and time of the last one, one after the other. */
+    static String[] copySites() {
+        return ask(62);
+    }
+
+    static final class Copy {
+        long id;
+        String url;
+        String title;
+        long at;
+    }
+
+    static List<Copy> copies(String site) {
+        String[] a = ask(63, site);
+        List<Copy> copies = new ArrayList<>();
+        for (int i = 0; i + 3 < a.length; i += 4) {
+            Copy copy = new Copy();
+            copy.id = number(a[i]);
+            copy.url = a[i + 1];
+            copy.title = a[i + 2];
+            copy.at = number(a[i + 3]);
+            copies.add(copy);
+        }
+        return copies;
+    }
+
+    static boolean openCopy(long id, String file) {
+        return yes(64, "" + id, file);
+    }
+
+    static String copyText(long id) {
+        return one(65, "" + id);
+    }
+
+    /** L or I, address, and text of each link and picture. */
+    static String[] copyThings(long id) {
+        return ask(66, "" + id);
+    }
+
+    /** Lines that start with -, + or =. */
+    static String[] compareCopies(long old, long fresh) {
+        return ask(67, "" + old, "" + fresh);
+    }
+
+    static boolean deleteCopy(long id) {
+        return yes(68, "" + id);
+    }
+
+    static boolean deleteCopiesOf(String site) {
+        return yes(72, site);
+    }
+
+    static boolean clearCopies() {
+        return yes(69);
+    }
+
+    static long copiesSize() {
+        return number(one(70));
+    }
+
+    /** Each day with the address and title of its tabs after it. */
+    static List<String[]> days() {
+        String[] a = ask(71);
+        List<String[]> days = new ArrayList<>();
+        for (int i = 0; i < a.length; ) {
+            int size = (int) number(a[i]);
+            if (size < 1 || i + 1 + size > a.length) break;
+            days.add(java.util.Arrays.copyOfRange(a, i + 1, i + 1 + size));
+            i += 1 + size;
+        }
+        return days;
+    }
+
+    static void noteDay(String day) {
+        ask(73, day);
+    }
+
+    static void shrinkCopies() {
+        ask(74);
+    }
+
     static void visit(String url, String title) {
         ask(13, url, title);
     }

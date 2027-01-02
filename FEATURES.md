@@ -16,15 +16,15 @@ Tidelight for Android stands. Names of features describe them; looks, texts and 
 | 1 Blocking | Which list didn't come, and why; tried again sooner | done | In the settings and in the menu of a page |
 | 1 Blocking | Ads inside YouTube videos | done | Tested against a stand-in, not with real YouTube ads, which a test server does not get reliably |
 | 1 Blocking | Clean target of ad and tracker redirects on the error page | to do |  |
-| 2 Time Machine | Off until turned on; smart, watched sites, only when asked | to do |  |
-| 2 Time Machine | Copies of each site by date, each part kept once, compressed | to do |  |
-| 2 Time Machine | Offline reading without scripts | to do |  |
-| 2 Time Machine | Text comparison with added and removed lines | to do |  |
-| 2 Time Machine | Images and links of a copy | to do |  |
-| 2 Time Machine | Appearance side by side or under a divider | to do |  |
-| 2 Time Machine | Tabs of another day | to do |  |
-| 2 Time Machine | Size limit, delete all, list of sites never saved | to do |  |
-| 2 Time Machine | Never private tabs, typed text, sign-in and payment pages | to do |  |
+| 2 Time Machine | Off until turned on; smart, watched sites, only when asked | done | Smart saves a page where the person stays for 15 seconds, watched sites after 4 |
+| 2 Time Machine | Copies of each site by date, each part kept once, compressed | done | SHA-256, deflate |
+| 2 Time Machine | Offline reading without scripts | done | From a web archive, scripts off and network off |
+| 2 Time Machine | Text comparison with added and removed lines | done | The comparison needs a second copy; there is no comparison with a page that was not saved |
+| 2 Time Machine | Images and links of a copy | done | With keys taken out of the addresses |
+| 2 Time Machine | Appearance side by side or under a divider | done | Under a divider |
+| 2 Time Machine | Tabs of another day | done | The last 60 days |
+| 2 Time Machine | Size limit, delete all, list of sites never saved | done | 100 MB to 2 GB |
+| 2 Time Machine | Never private tabs, typed text, sign-in and payment pages | done | A page with typed text is not saved at all |
 | 3 Privacy | HTTPS-only with a warning page | to do |  |
 | 3 Privacy | Tracking parameters taken out of addresses | to do |  |
 | 3 Privacy | Fingerprint resistance (canvas, audio, hardware, WebGL) | to do |  |
