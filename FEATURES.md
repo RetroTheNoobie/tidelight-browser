@@ -47,9 +47,9 @@ Tidelight for Android stands. Names of features describe them; looks, texts and 
 | 5 Tabs | Typed text keeps a tab awake | done | Unless Android runs out of memory |
 | 5 Tabs | Energy saver | done | Follows the phone by default |
 | 5 Tabs | Page preloading, off by default | done | Links of the same site, when touched |
-| 6 Downloads | Multi-part downloads, pause, resume, retry | to do |  |
-| 6 Downloads | Downloads page with search, pause all, clear | to do |  |
-| 6 Downloads | Open when done | to do |  |
+| 6 Downloads | Multi-part downloads, pause, resume, retry | done | Up to 8 connections. From private tabs Android downloads, in one part |
+| 6 Downloads | Downloads page with search, pause all, clear | done |  |
+| 6 Downloads | Open when done | done | While Tidelight is in front; Android allows no more |
 | 7 Looks | Themes, one for light and one for dark | to do |  |
 | 7 Looks | Theme maker with contrast check, import and export | to do |  |
 | 7 Looks | Accent color, densities | to do |  |

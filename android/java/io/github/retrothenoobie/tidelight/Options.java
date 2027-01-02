@@ -54,6 +54,9 @@ final class Options {
 
         list.addView(ui.row(R.drawable.ic_moon, "Tabs and energy", Energy.saves() ? "Saving energy now" : null, () -> browser.open(energy())));
 
+        choice(list, R.drawable.ic_download, "Connections for each download", "connections", "4", new String[] {"1", "1", "2", "2", "4", "4", "8", "8"},
+                () -> {}, this::settings);
+
         list.addView(ui.section("Privacy and safety"));
         int size = 0;
         for (Core.BlockList each : Core.lists()) if (each.used) size++;

@@ -17,6 +17,9 @@ APP = 'io.github.retrothenoobie.tidelight'
 SITE = 'http://10.0.2.2:8765'
 SHOTS = 'dist/shots'
 FILE = b'tide table\n' * 500
+BIG = bytes(range(256)) * 4 * 12 * 1024  # 12 MB
+ranges = []
+slow = 0.02
 requests = []
 tides = 0
 uploads = []
@@ -50,7 +53,9 @@ PAGES = {
     '/probe': page('Probe page', '<p>Looking<script>document.title="Cores "+navigator.hardwareConcurrency+" gpc "+navigator.globalPrivacyControl'
                    '+" motion "+(typeof DeviceMotionEvent)</script>'),
     '/links': page('Links page', '<p><a href="/two?utm_source=tide&a=1">Follow the tide</a>'),
-    '/files': page('Files page', '<p><a href="/tides.bin">Get the file</a>'),
+    '/files': page('Files page', '<p><a href="/tides.bin">Get the file</a><p><a href="/moved">Get the big one</a><p><a href="/gone.bin">Get the lost one</a>'
+                  '<p><a href="#" onclick="var a=document.createElement(\'a\');a.href=URL.createObjectURL(new Blob([\'made here\'],{type:\'text/plain\'}));'
+                  'a.download=\'made.txt\';document.body.appendChild(a);a.click();return false">Get the made one</a>'),
     '/secret': page('Secretpage', '<script>document.cookie="secretmark=1;max-age=99999";localStorage.secretmark="secretmark"</script>'),
 }
 
@@ -70,12 +75,42 @@ class Handler(http.server.BaseHTTPRequestHandler):
             tides += 1
             self.answer(page('Tide table', '<p>Updated %d times<p>Same as ever<p><a href="/two?token=hush">The lighthouse</a><script>'
                              'document.title="Scripted"</script>' % tides))
+        elif self.path == '/gone.bin' and not any(r[1] == '/gone.bin' for r in requests[:-1]):
+            self.answer(FILE, 'application/octet-stream', [('Content-Disposition', 'attachment')])
+        elif self.path == '/moved':
+            self.send_response(302)
+            self.send_header('Location', '/big.bin?key=1')
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+        elif self.path == '/big.bin?key=1':
+            self.big()
         elif self.path == '/tides.bin':
             self.answer(FILE, 'application/octet-stream', [('Content-Disposition', 'attachment; filename="tides.bin"')])
         elif self.path.split('?')[0] in PAGES:
             self.answer(PAGES[self.path.split('?')[0]])
         else:
             self.send_error(404)
+
+    def big(self):
+        """A large file, slowly, and in parts."""
+        asked = re.match(r'bytes=(\d+)-(\d*)', self.headers.get('Range', ''))
+        first = int(asked[1]) if asked else 0
+        last = int(asked[2]) if asked and asked[2] else len(BIG) - 1
+        ranges.append((first, last, self.headers.get('If-Range')))
+        self.send_response(206 if asked else 200)
+        self.send_header('ETag', '"big-1"')
+        self.send_header('Content-Type', 'application/octet-stream')
+        self.send_header('Content-Disposition', "attachment; filename*=UTF-8''big%20tide.bin")
+        self.send_header('Content-Length', str(last - first + 1))
+        if asked:
+            self.send_header('Content-Range', 'bytes %d-%d/%d' % (first, last, len(BIG)))
+        self.end_headers()
+        try:
+            for at in range(first, last + 1, 32768):
+                self.wfile.write(BIG[at:min(at + 32768, last + 1)])
+                time.sleep(slow)
+        except OSError:
+            pass
 
     def do_POST(self):
         uploads.append(self.rfile.read(int(self.headers['Content-Length'])))
@@ -431,21 +466,6 @@ def basics(apk):
     wait('Play large')
     wait('Menu')
 
-    step('downloads a file')
-    visit('/files', 'Get the file')
-    tap('Get the file')
-    wait('Download this file?')
-    shot('download')
-    confirm('Download')
-    if api() < 29:
-        tap('ALLOW')
-    for _ in range(30):
-        saved = shell('cat /sdcard/Download/tides.bin | wc -c').strip()
-        if saved == str(len(FILE)):
-            break
-        time.sleep(1)
-    assert saved == str(len(FILE)), 'the file has %s bytes' % saved
-
     step('searches the history')
     menu('History')
     wait('Harbour page')
@@ -453,6 +473,12 @@ def basics(apk):
     tap('Close')
 
     step('uploads a file')
+    shell('mkdir -p /sdcard/Download')
+    with tempfile.NamedTemporaryFile() as f:
+        f.write(FILE)
+        f.flush()
+        adb('push', f.name, '/sdcard/Download/tides.bin')
+    shell('content call --uri content://media --method scan_file --arg /sdcard/Download/tides.bin')
     visit('/upload', 'Upload page')
     try:
         item = [i for i in screen() if 'choose file' in (i[0] + i[1]).lower()][0]
@@ -895,6 +921,102 @@ def tabs(apk):
     wait('Saving energy now')
 
 
+def size_of(name):
+    return shell("cat '/sdcard/Download/%s' 2>/dev/null | wc -c" % name).strip()
+
+
+def downloads(apk):
+    global slow
+    fresh(apk)
+    step('downloads a file')
+    visit('/files', 'Get the file')
+    tap('Get the file')
+    wait('Download this file?')
+    wait('tides.bin')
+    shot('download')
+    confirm('Download')
+    time.sleep(2)
+    if api() >= 33:
+        # Android asks once whether the notification may be shown.
+        tap('Allow')
+    menu('Downloads')
+    wait('tides.bin')
+    for _ in range(30):
+        if size_of('tides.bin') == str(len(FILE)):
+            break
+        time.sleep(1)
+    assert size_of('tides.bin') == str(len(FILE)), size_of('tides.bin')
+    close_panels()
+
+    step('downloads in parts, pauses, and goes on after the app ended')
+    # The emulator reads the screen slowly, so the file has to come slowly too.
+    slow = 0.6
+    tap('Get the big one')
+    wait('big tide.bin')
+    confirm('Download')
+    time.sleep(3)
+    assert len({r[0] for r in ranges}) >= 4, ranges
+    menu('Downloads')
+    wait('connections')
+    shot('downloading')
+    notes = shell('dumpsys notification --noredact | grep -c "pkg=%s"' % APP).strip()
+    assert notes != '0', 'there is no notification'
+    tap('Pause big tide.bin')
+    wait('Paused')
+    count = len(ranges)
+    time.sleep(3)
+    assert len(ranges) == count, 'it goes on although it is paused'
+    shell('am force-stop ' + APP)
+    start()
+    menu('Downloads')
+    wait('Paused')
+    slow = 0.002
+    tap('Resume big tide.bin')
+    for _ in range(60):
+        if size_of('big tide.bin') == str(len(BIG)):
+            break
+        time.sleep(1)
+    later = ranges[count:]
+    assert later[0][0] > 0 and all(r[2] == '"big-1"' for r in later), later
+    shell("cat '/sdcard/Download/big tide.bin' > /dev/null")
+    import hashlib
+    said = shell("sha256sum '/sdcard/Download/big tide.bin'").split()[0]
+    assert said == hashlib.sha256(BIG).hexdigest(), 'the file arrived broken: %s, %s' % (size_of('big tide.bin'), ranges)
+    wait('12 MB') if find('12 MB', screen()) else wait('13 MB')
+    shot('downloaded')
+    close_panels()
+
+    step('says why a download failed, and saves what a page made itself')
+    visit('/files', 'Get the file')
+    tap('Get the lost one')
+    wait('gone.bin')
+    confirm('Download')
+    menu('Downloads')
+    wait('The file is not there any more')
+    wait('Try again gone.bin')
+    close_panels()
+    tap('Get the made one')
+    wait('made.txt')
+    confirm('Download')
+    for _ in range(20):
+        if size_of('made.txt') == '9':
+            break
+        time.sleep(1)
+    assert shell('cat /sdcard/Download/made.txt') == 'made here'
+    tap('Menu')
+    tap('Downloads')
+    wait('made.txt')
+    tap('Search downloads')
+    shell('input text big')
+    absent('made.txt')
+    tap('More for big tide.bin')
+    tap('Delete the file')
+    confirm('Delete')
+    time.sleep(2)
+    assert size_of('big tide.bin') == '0'
+    close_panels()
+
+
 def upgrade(apk):
     """From the version before, with the same key: all that the person has must still be there."""
     install(os.environ['OLD_APK'])
@@ -941,7 +1063,7 @@ def upgrade(apk):
     shot('upgraded-settings')
 
 
-PARTS = {'basics': basics, 'protection': protection, 'keeping': keeping, 'tabs': tabs, 'upgrade': upgrade}
+PARTS = {'basics': basics, 'protection': protection, 'keeping': keeping, 'tabs': tabs, 'downloads': downloads, 'upgrade': upgrade}
 
 
 def crashes():

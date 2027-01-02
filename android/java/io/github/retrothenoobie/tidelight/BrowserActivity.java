@@ -52,6 +52,10 @@ public class BrowserActivity extends Activity {
 
     Ui ui;
     Permissions permissions;
+    /** Asks for the page with the downloads. */
+    static final String DOWNLOADS = "io.github.retrothenoobie.tidelight.DOWNLOADS";
+    /** The window that the person sees now, or null. */
+    static BrowserActivity front;
     Downloads downloads;
     Panels panels;
 
@@ -105,6 +109,13 @@ public class BrowserActivity extends Activity {
             if (active == null) newTab("", 0);
             else select(active.id);
         }
+        if (state == null) openDownloads(getIntent());
+    }
+
+    private void openDownloads(Intent intent) {
+        if (intent == null || !DOWNLOADS.equals(intent.getAction())) return;
+        closePanels();
+        downloads.open();
     }
 
     /** The address another app wants to open, or null. */
@@ -128,6 +139,7 @@ public class BrowserActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         openFrom(intent);
+        openDownloads(intent);
     }
 
     @Override
@@ -142,6 +154,7 @@ public class BrowserActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        front = this;
         if (tab != null && tab.web != null) tab.web.onResume();
         if (beside != null && beside.web != null) beside.web.onResume();
         tick();
@@ -150,6 +163,7 @@ public class BrowserActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        front = null;
         if (tab != null && tab.web != null) tab.web.onPause();
         if (beside != null && beside.web != null) beside.web.onPause();
         handler.removeCallbacks(clock);

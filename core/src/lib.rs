@@ -4,6 +4,7 @@
 mod address;
 mod blocker;
 mod browser;
+mod downloads;
 mod filters;
 mod lists;
 mod privacy;
@@ -296,6 +297,42 @@ fn run(op: i32, args: &[String]) -> Vec<String> {
         109 => return vec![b.new_group(number(0), text(1), text(2)).to_string()],
         110 => b.edit_group(number(0), text(1), text(2), text(3) == "1"),
         // The name of the open workspace, then name and number of tabs of each other one.
+        // Downloads. Everything about each one, the newest first.
+        130 => {
+            let entry = |e: &downloads::Entry| {
+                [e.id.to_string(), e.url.clone(), e.page.clone(), e.name.clone(), e.kind.clone(), e.place.clone(), e.state.name().into(),
+                    e.reason.clone(), e.total.to_string(), e.done().to_string(), e.mark.clone(), flag(e.open).into(),
+                    e.parts.iter().filter(|p| p.busy).count().to_string()]
+            };
+            return b.downloads().iter().rev().flat_map(entry).collect();
+        }
+        131 => return vec![b.downloads_mut().add(text(0), text(1), text(2), text(3), text(4) == "1", now()).to_string()],
+        // Id, first byte, length or 0, 1 if the server sends parts, its mark. Yes when what is here stays.
+        132 => return yes(b.downloads_mut().start(number(0), number(1), number(2), text(3) == "1", text(4))),
+        // The next part: its number, where it goes on, and where it ends.
+        133 => {
+            let part = b.downloads_mut().more(number(0));
+            return part.into_iter().flat_map(|(at, p)| [at.to_string(), p.at.to_string(), p.end.min(i64::MAX as u64).to_string()]).collect();
+        }
+        134 => return vec![b.downloads_mut().progress(number(0), number(1) as usize, number(2)).min(i64::MAX as u64).to_string()],
+        135 => b.downloads_mut().release(number(0), number(1) as usize),
+        136 => b.downloads_mut().ended(number(0)),
+        137 => return yes(b.downloads_mut().is_complete(number(0))),
+        138 => {
+            if let Some(state) = downloads::State::from(text(1)) {
+                b.downloads_mut().set_state(number(0), state, text(2));
+            }
+        }
+        139 => b.downloads_mut().remove(number(0)),
+        140 => b.downloads_mut().clear(),
+        141 => return vec![downloads::file_name(text(0), text(1))],
+        // Id, then what the platform knows: name, kind, place, 1 to open it when done.
+        142 => {
+            if let Some(entry) = b.downloads_mut().get_mut(number(0)) {
+                (entry.name, entry.kind, entry.place, entry.open) = (text(1).into(), text(2).into(), text(3).into(), text(4) == "1");
+            }
+        }
+        143 => return vec![b.downloads_mut().next(number(0)).to_string()],
         113 => {
             let (now, others) = b.spaces();
             return std::iter::once(now).chain(others.into_iter().flat_map(|(name, count)| [name, count.to_string()])).collect();

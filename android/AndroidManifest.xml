@@ -6,6 +6,10 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Only to save downloads on Android 7 to 9; asked for at the first download. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
+    <!-- So that downloads go on, and show how far they are, while another app is in front. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- For websites, after the person allowed the site and Android asked too. -->
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
@@ -51,6 +55,8 @@
                 <data android:scheme="https"/>
             </intent-filter>
         </activity>
+
+        <service android:name=".LoadService" android:exported="false" android:foregroundServiceType="dataSync"/>
 
         <!-- Private tabs live in a process of their own, with their own folder for cookies and storage. -->
         <activity

@@ -405,6 +405,111 @@ final class Core {
         ask(119, url, key, value);
     }
 
+    // Downloads
+
+    static final class Load {
+        long id;
+        String url;
+        String page;
+        String name;
+        String type;
+        /** Where the file is: a content address, or a path on old Android versions. */
+        String place;
+        /** running, paused, done or failed */
+        String state;
+        String reason;
+        long total;
+        long done;
+        String mark;
+        boolean open;
+        int connections;
+    }
+
+    /** The newest first. */
+    static List<Load> loads() {
+        String[] a = ask(130);
+        List<Load> loads = new ArrayList<>();
+        for (int i = 0; i + 12 < a.length; i += 13) {
+            Load load = new Load();
+            load.id = number(a[i]);
+            load.url = a[i + 1];
+            load.page = a[i + 2];
+            load.name = a[i + 3];
+            load.type = a[i + 4];
+            load.place = a[i + 5];
+            load.state = a[i + 6];
+            load.reason = a[i + 7];
+            load.total = number(a[i + 8]);
+            load.done = number(a[i + 9]);
+            load.mark = a[i + 10];
+            load.open = "1".equals(a[i + 11]);
+            load.connections = (int) number(a[i + 12]);
+            loads.add(load);
+        }
+        return loads;
+    }
+
+    static Load load(long id) {
+        for (Load load : loads()) if (load.id == id) return load;
+        return null;
+    }
+
+    static long addLoad(String url, String page, String name, String type, boolean open) {
+        return number(one(131, url, page, name, type, flag(open)));
+    }
+
+    /** The answer came. Yes when what is already here stays. */
+    static boolean loadStarts(long id, long from, long total, boolean ranges, String mark) {
+        return yes(132, "" + id, "" + from, "" + total, flag(ranges), mark);
+    }
+
+    /** Number, next byte and end of the next part, or null. */
+    static long[] loadMore(long id) {
+        String[] a = ask(133, "" + id);
+        return a.length < 3 ? null : new long[] {number(a[0]), number(a[1]), number(a[2])};
+    }
+
+    /** Returns where the part ends now, or 0 when the download was stopped. */
+    static long loadProgress(long id, long part, long written) {
+        return number(one(134, "" + id, "" + part, "" + written));
+    }
+
+    static void loadRelease(long id, long part) {
+        ask(135, "" + id, "" + part);
+    }
+
+    static void loadEnded(long id) {
+        ask(136, "" + id);
+    }
+
+    static boolean loadComplete(long id) {
+        return yes(137, "" + id);
+    }
+
+    static void setLoad(long id, String state, String reason) {
+        ask(138, "" + id, state, reason);
+    }
+
+    static void removeLoad(long id) {
+        ask(139, "" + id);
+    }
+
+    static void clearLoads() {
+        ask(140);
+    }
+
+    static String fileName(String url, String disposition) {
+        return one(141, url, disposition == null ? "" : disposition);
+    }
+
+    static void editLoad(long id, String name, String type, String place, boolean open) {
+        ask(142, "" + id, name, type, place, flag(open));
+    }
+
+    static long loadNext(long id) {
+        return number(one(143, "" + id));
+    }
+
     // Time Machine. All but the first two take a moment.
 
     /** Why a page is not saved, or nothing. */

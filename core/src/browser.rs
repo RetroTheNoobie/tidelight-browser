@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::address::{self, host_of, is_under};
 use crate::blocker::{is_allowed, site_of, Blocker};
+use crate::downloads::{self, Downloads};
 use crate::lists::{self, States};
 use crate::{filters, privacy, scripts, store};
 
@@ -121,6 +122,7 @@ struct Dirty {
     history: bool,
     settings: bool,
     lists: bool,
+    downloads: bool,
 }
 
 pub struct Browser {
@@ -141,6 +143,7 @@ pub struct Browser {
     allowed: BTreeSet<String>,
     blocker: Blocker,
     lists: States,
+    downloads: Downloads,
     /// For this run of the app only.
     seed: u32,
     unencrypted: HashSet<String>,
@@ -178,6 +181,7 @@ impl Browser {
             allowed: BTreeSet::new(),
             blocker: Blocker::new(),
             lists: States::new(),
+            downloads: Downloads::default(),
             seed: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |t| t.subsec_nanos() ^ t.as_secs() as u32),
             unencrypted: HashSet::new(),
             upgraded: None,
@@ -187,6 +191,7 @@ impl Browser {
         if !private {
             browser.load_history();
             browser.load_session();
+            browser.downloads = Downloads::from_records(store::load(&browser.file("downloads.txt")));
         }
         browser
     }
@@ -283,6 +288,10 @@ impl Browser {
             let records = lists::records(&self.lists);
             files.push((self.file("lists.txt"), store::encode(records.iter().map(|r| r.iter().map(String::as_str)))));
         }
+        if dirty.downloads {
+            let records = self.downloads.records();
+            files.push((self.file("downloads.txt"), store::encode(records.iter().map(|r| r.iter().map(String::as_str)))));
+        }
         Some(Pending { files, dirty })
     }
 
@@ -293,6 +302,7 @@ impl Browser {
         self.dirty.history |= pending.dirty.history;
         self.dirty.settings |= pending.dirty.settings;
         self.dirty.lists |= pending.dirty.lists;
+        self.dirty.downloads |= pending.dirty.downloads;
     }
 
     // Tabs
@@ -563,6 +573,18 @@ impl Browser {
         idle.sort_by_key(|t| t.used);
         let awake = idle.len() + usize::from(live.contains(&self.active));
         idle.iter().take(awake.saturating_sub(keep)).map(|t| t.id).collect()
+    }
+
+    // Downloads
+
+    pub fn downloads(&self) -> &[downloads::Entry] {
+        self.downloads.list()
+    }
+
+    /// For changes, which get saved.
+    pub fn downloads_mut(&mut self) -> &mut Downloads {
+        self.dirty.downloads = true;
+        &mut self.downloads
     }
 
     // History
