@@ -38,6 +38,7 @@ final class Options {
 
     View settings() {
         LinearLayout page = panels.page(t("Settings"));
+        page.setTag((BrowserActivity.Again) this::settings);
         LinearLayout list = ui.column();
         list.addView(ui.section(t("Browsing")));
         choice(list, R.drawable.ic_find, t("Search engine"), "engine", "duckduckgo", Core.engines(), () -> {}, this::settings);
@@ -345,7 +346,7 @@ final class Options {
     private void siteChanged() {
         App.saveSoon();
         browser.applyScripts();
-        browser.reloadOrStop();
+        browser.reload();
     }
 
     // Blocking

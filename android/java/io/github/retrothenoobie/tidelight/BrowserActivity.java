@@ -972,6 +972,12 @@ public class BrowserActivity extends Activity {
         render();
     }
 
+    /** Also a page that is still loading, so that a change counts for it. */
+    void reload() {
+        if (tab.loading) reloadOrStop();
+        reloadOrStop();
+    }
+
     void reloadOrStop() {
         if (tab.loading && tab.web != null) {
             tab.web.stopLoading();
@@ -1011,6 +1017,11 @@ public class BrowserActivity extends Activity {
 
     // Panels over the window
 
+    /** The tag of a panel that is made anew when it comes into view again. */
+    interface Again {
+        View view();
+    }
+
     void open(View panel) {
         hideKeyboard();
         if (!openPanels.isEmpty()) openPanels.peek().setVisibility(View.GONE);
@@ -1049,11 +1060,18 @@ public class BrowserActivity extends Activity {
     }
 
     void closePanel() {
+        closePanel(true);
+    }
+
+    private void closePanel(boolean shownNext) {
         if (openPanels.isEmpty()) return;
         hideKeyboard();
         panelHolder.removeView(openPanels.pop());
         if (!openPanels.isEmpty()) {
-            openPanels.peek().setVisibility(View.VISIBLE);
+            View next = openPanels.peek();
+            next.setVisibility(View.VISIBLE);
+            // The page that was closed may have changed what this one tells.
+            if (shownNext && next.getTag() instanceof Again) replace(((Again) next.getTag()).view());
             return;
         }
         panelHolder.setVisibility(View.GONE);
@@ -1064,7 +1082,7 @@ public class BrowserActivity extends Activity {
     }
 
     void closePanels() {
-        while (!openPanels.isEmpty()) closePanel();
+        while (!openPanels.isEmpty()) closePanel(false);
     }
 
     private void openAddress() {

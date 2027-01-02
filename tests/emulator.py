@@ -163,7 +163,9 @@ def screen():
             for node in ET.fromstring(text[text.index('<hierarchy'):]).iter('node'):
                 a, b, c, d = map(int, re.findall(r'-?\d+', node.get('bounds')))
                 items.append((node.get('text'), node.get('content-desc'), node.get('class'), (a + c) // 2, (b + d) // 2))
-            return items
+            # Under a panel Android goes on telling the page and its bar, whose last button is the menu. Nobody sees them.
+            bar = max([i for i, item in enumerate(items) if item[1] == 'Menu'], default=-1)
+            return items[bar + 1:] if any(item[1] in ('Close', 'Close menu', 'Clear text') for item in items[bar + 1:]) else items
         time.sleep(1)
     raise RuntimeError('The screen could not be read')
 
@@ -376,7 +378,7 @@ def hold(what):
 
 def confirm(what):
     """The buttons of a message: old versions of Android write them large."""
-    tap(what.upper()) if find(what.upper(), screen()) else tap(what)
+    tap(what.upper() if any(item[0] == what.upper() for item in screen()) else what)
 
 
 def basics(apk):
@@ -760,7 +762,8 @@ def protection(apk):
     menu('This site')
     tap('Privacy protections')
     tap('Close')
-    wait_title('motion function')
+    # With the protections it was true.
+    wait_title('gpc undefined')
     settings('Privacy')
     tap('Standard')
     tap('Close')
@@ -1163,11 +1166,11 @@ def looks(apk):
     menu('This site')
     tap('Your script')
     tap_at([i for i in screen() if i[2] == 'android.widget.EditText'][0])
-    shell("input text 'document.title=\\\"Scripted\\\"'")
+    shell("input text 'document.title=String(4711)'")
     confirm('Save')
     close_panels()
     time.sleep(3)
-    wait_title('Scripted')
+    wait_title('4711')
     shot('own-style')
 
     step('makes websites dark')
@@ -1266,6 +1269,7 @@ def vault(apk):
         tap('Fill in')
         tap('sailor')
         time.sleep(2)
+        close_panels()
         wait_title('Leaky has nothing')
 
         step('offers to save a new password')
@@ -1454,6 +1458,7 @@ def extras(apk):
     shot('checkup')
     close_panels()
     type_address('http://no-such-harbour.invalid/')
+    wait('The site was not found')
     tap('Find out what is wrong')
     wait('The name was not found', 40)
     close_panels()
