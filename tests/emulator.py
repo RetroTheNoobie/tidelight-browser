@@ -1021,6 +1021,136 @@ def downloads(apk):
     close_panels()
 
 
+def pixel(x, y):
+    raw = adb('exec-out', 'screencap', raw=True)
+    width, height = int.from_bytes(raw[:4], 'little'), int.from_bytes(raw[4:8], 'little')
+    at = len(raw) - width * height * 4 + (y * width + x) * 4
+    return tuple(raw[at:at + 3])
+
+
+def looks(apk):
+    fresh(apk)
+    step('changes theme and accent, and keeps the page')
+    visit('/two', 'The light is on')
+    menu('Settings')
+    tap('Looks')
+    shot('looks')
+    tap('Light theme')
+    shot('themes')
+    tap('Sandbank')
+    wait('The light is on')
+    # An empty corner of the bar at the bottom.
+    menu('Settings')
+    assert pixel(3, 300) == (0xF5, 0xEF, 0xE4), pixel(3, 300)
+    tap('Looks')
+    tap('Accent B4472F')
+    wait('The light is on')
+
+    step('makes a theme, and warns about colors that are hard to read')
+    menu('Settings')
+    tap('Looks')
+    tap('Light theme')
+    scroll_to('Make a theme')
+    tap('Make a theme')
+    wait('Everything is easy to read')
+    tap_at([i for i in screen() if i[0] == 'Text'][0])
+    wait('Brightness')
+    tap([i for i in screen() if (i[0] or '').startswith('#')][0][0])
+    shell('input keyevent MOVE_END ' + 'DEL ' * 7)
+    shell("input text 'F0E8DC'")
+    time.sleep(1)
+    shot('mixing')
+    tap('USE') if find('USE', screen()) else tap('Use')
+    wait('Hard to read: Text')
+    shot('maker')
+    back()
+    close_panels()
+
+    step('has a start page with clock, notes and sites')
+    menu('Bookmark')
+    menu('Settings')
+    tap('Looks')
+    scroll_to('Layout')
+    tap('Layout')
+    tap('Board')
+    time.sleep(1)
+    scroll_to('Picture')
+    tap('Picture')
+    tap('Waves')
+    close_panels()
+    menu('New tab')
+    wait('Lighthouse page')
+    tap('Notes')
+    shell('input text buyrope')
+    time.sleep(2)
+    back()
+    shot('board')
+    shell('am force-stop ' + APP)
+    start()
+    wait('buyrope')
+    tap('Lighthouse page')
+    wait('The light is on')
+
+    step('moves the bar and changes its buttons')
+    menu('Settings')
+    tap('Looks')
+    scroll_to('Button: New tab')
+    tap('Button: New tab')
+    scroll_to('Place', up=True)
+    tap('Place')
+    tap('At the top')
+    wait('The light is on')
+    menu_at = wait('Menu')
+    assert menu_at[4] < 150, menu_at
+    shot('bar-on-top')
+    tap('New tab')
+    wait('Notes')
+    back() if not find('Lighthouse page', screen()) else None
+    tap('Lighthouse page')
+
+    step('uses own styles and scripts for a site')
+    menu('This site')
+    tap('Your styles')
+    tap_at([i for i in screen() if i[2] == 'android.widget.EditText'][0])
+    shell("input text 'body{background:#00ff00!important}'")
+    confirm('Save')
+    close_panels()
+    time.sleep(4)
+    assert pixel(300, 400) == (0, 255, 0), pixel(300, 400)
+    menu('This site')
+    tap('Your script')
+    tap_at([i for i in screen() if i[2] == 'android.widget.EditText'][0])
+    shell("input text 'document.title=\\\"Scripted\\\"'")
+    confirm('Save')
+    close_panels()
+    time.sleep(3)
+    wait_title('Scripted')
+    shot('own-style')
+
+    step('makes websites dark')
+    menu('This site')
+    tap('Your styles')
+    tap_at([i for i in screen() if i[2] == 'android.widget.EditText'][0])
+    shell('input keyevent MOVE_END')
+    shell('input keyevent ' + 'DEL ' * 40)
+    confirm('Save')
+    close_panels()
+    menu('Settings')
+    tap('Theme')
+    tap('Dark')
+    wait('The light is on')
+    time.sleep(2)
+    assert light_pixel(), 'websites are dark although nobody asked'
+    menu('Settings')
+    tap('Looks')
+    scroll_to('Dark colors on websites')
+    tap('Dark colors on websites')
+    close_panels()
+    time.sleep(3)
+    shot('dark-website')
+    assert not light_pixel(), 'the website stays light'
+
+
 def upgrade(apk):
     """From the version before, with the same key: all that the person has must still be there."""
     install(os.environ['OLD_APK'])
@@ -1067,7 +1197,7 @@ def upgrade(apk):
     shot('upgraded-settings')
 
 
-PARTS = {'basics': basics, 'protection': protection, 'keeping': keeping, 'tabs': tabs, 'downloads': downloads, 'upgrade': upgrade}
+PARTS = {'basics': basics, 'protection': protection, 'keeping': keeping, 'tabs': tabs, 'downloads': downloads, 'looks': looks, 'upgrade': upgrade}
 
 
 def crashes():
