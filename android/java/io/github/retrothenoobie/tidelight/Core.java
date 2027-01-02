@@ -228,6 +228,68 @@ final class Core {
         ask(51);
     }
 
+    // Privacy
+
+    /** What to open instead of an address; empty when only the warning page is left. */
+    static String gate(String url, boolean redirect) {
+        return one(80, url, flag(redirect));
+    }
+
+    static void allowUnencrypted(String url) {
+        ask(81, url);
+    }
+
+    /** The http address of a page that Tidelight tried over https, or nothing. */
+    static String downgrade(String url) {
+        return one(82, url);
+    }
+
+    /** Where a link through an advertising site leads in the end, or nothing. */
+    static String target(String url) {
+        return one(83, url);
+    }
+
+    static String privacyLevel() {
+        return one(84);
+    }
+
+    static void setPrivacyLevel(String level) {
+        ask(85, level);
+    }
+
+    static boolean privacyOff(String url) {
+        return yes(86, url);
+    }
+
+    static void setPrivacyOff(String url, boolean off) {
+        ask(87, url, flag(off));
+    }
+
+    static boolean protects(String name) {
+        return yes(88, name);
+    }
+
+    // Address bar
+
+    /** The typed start of an address with its rest, or nothing. */
+    static String complete(String typed) {
+        return one(90, typed);
+    }
+
+    /** Keyword, name and address of each engine of the person. */
+    static String[] ownEngines() {
+        return ask(91);
+    }
+
+    /** What is wrong with it: word, name, address, or nothing. */
+    static String setEngine(String word, String name, String url) {
+        return one(92, word, name, url);
+    }
+
+    static void removeEngine(String word) {
+        ask(93, word);
+    }
+
     // Time Machine. All but the first two take a moment.
 
     /** Why a page is not saved, or nothing. */

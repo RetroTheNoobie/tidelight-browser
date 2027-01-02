@@ -25,7 +25,7 @@ final class Tab {
     /** Classes and ids of the page that the lists were asked about already. */
     final Set<String> names = new HashSet<>();
     final AtomicInteger blocked = new AtomicInteger();
-    /** Title and text of what went wrong, or null. */
+    /** Title and text of what went wrong, or null. Then maybe a name for a button, and the address it opens. */
     String[] failure;
     String failedUrl;
 

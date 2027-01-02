@@ -41,6 +41,8 @@ final class Options {
         LinearLayout list = ui.column();
         list.addView(ui.section("Browsing"));
         choice(list, R.drawable.ic_find, "Search engine", "engine", "duckduckgo", Core.engines(), () -> {}, this::settings);
+        list.addView(ui.row(0, "Your own search engines", "With a keyword in the address bar", () -> browser.open(engines())));
+        setting(list, "Complete addresses while typing", "From your bookmarks and history, on this phone only", "complete", true, () -> {});
         choice(list, R.drawable.ic_info, "Page text size", "zoom", "100",
                 new String[] {"85", "Small", "100", "Normal", "115", "Large", "130", "Larger", "150", "Largest"}, browser::applySettings, this::settings);
         choice(list, R.drawable.ic_moon, "Theme", "theme", "system",
@@ -57,6 +59,9 @@ final class Options {
         list.addView(ui.row(R.drawable.ic_shield, "Ad and tracker blocking",
                 !blocks ? "Off" : size == 0 ? "On, with the built-in list only" : "On, with the built-in list and " + size + " public ones",
                 () -> browser.open(blocking())));
+        String level = Core.privacyLevel();
+        list.addView(ui.row(R.drawable.ic_lock, "Privacy", level.equals("strict") ? "Strict" : level.equals("custom") ? "Your own choice" : "Standard",
+                () -> browser.open(privacy())));
         if (Build.VERSION.SDK_INT >= 26) {
             list.addView(ui.toggle(R.drawable.ic_unlocked, "Warn about dangerous sites", "Uses Google Safe Browsing, part of your phone's WebView",
                     !Core.get("safe", "1").equals("0"), on -> {
@@ -134,6 +139,124 @@ final class Options {
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
+    }
+
+    // Search engines
+
+    private View engines() {
+        LinearLayout page = panels.page("Search engines");
+        LinearLayout list = ui.column();
+        String[] own = Core.ownEngines();
+        for (int i = 0; i + 2 < own.length; i += 3) {
+            String word = own[i];
+            String name = own[i + 1];
+            String url = own[i + 2];
+            LinearLayout row = ui.row(R.drawable.ic_find, name, word + " · " + url, () -> editEngine(word, name, url));
+            row.addView(ui.button(R.drawable.ic_close, "Remove " + name, () -> {
+                Core.removeEngine(word);
+                App.saveSoon();
+                browser.replace(engines());
+            }), ui.dp(48), ui.dp(48));
+            list.addView(row);
+        }
+        list.addView(ui.row(R.drawable.ic_plus, "Add a search engine", null, () -> editEngine("", "", "")));
+        list.addView(panels.note("Type the keyword, a space and your words into the address bar. "
+                + "For the built-in ones put @ before the name, such as “@bing high tide”."));
+        page.addView(ui.scroll(list), Panels.fill());
+        return page;
+    }
+
+    private void editEngine(String oldWord, String oldName, String oldUrl) {
+        EditText name = ui.field("Name");
+        EditText word = ui.field("Keyword");
+        EditText url = ui.field("Address with %s for the words");
+        name.setText(oldName);
+        word.setText(oldWord);
+        url.setText(oldUrl);
+        panels.form("Search engine", new EditText[] {name, word, url}, () -> {
+            String wrong = Core.setEngine(word.getText().toString(), name.getText().toString(), url.getText().toString());
+            if (!wrong.isEmpty()) {
+                browser.say(wrong.equals("word") ? "The keyword is one word without . : / or @"
+                        : wrong.equals("name") ? "Give it a name" : "The address starts with https:// and has %s after the site");
+                return false;
+            }
+            if (!oldWord.isEmpty() && !oldWord.equalsIgnoreCase(word.getText().toString().trim())) Core.removeEngine(oldWord);
+            App.saveSoon();
+            browser.replace(engines());
+            return true;
+        });
+    }
+
+    // Privacy
+
+    private void protection(LinearLayout list, String title, String note, String name, boolean otherwise) {
+        setting(list, title, note, "p_" + name, otherwise, () -> {
+            browser.applyScripts();
+            browser.replace(privacy());
+        });
+    }
+
+    private View privacy() {
+        LinearLayout page = panels.page("Privacy");
+        LinearLayout list = ui.column();
+        String level = Core.privacyLevel();
+        String[] levels = {"standard", "Standard", "strict", "Strict: some sites may not work"};
+        for (int i = 0; i < levels.length; i += 2) {
+            String each = levels[i];
+            list.addView(ui.row(level.equals(each) ? R.drawable.ic_check : R.drawable.ic_blank, levels[i + 1], null, () -> {
+                Core.setPrivacyLevel(each);
+                App.saveSoon();
+                browser.applyScripts();
+                browser.replace(privacy());
+            }));
+        }
+        if (level.equals("custom")) list.addView(ui.row(R.drawable.ic_check, "Your own choice", "What you turned on below", null));
+        list.addView(ui.section("Connections and links"));
+        protection(list, "Always ask before opening a site without encryption", "Tries https first", "https", false);
+        protection(list, "Clean links", "Takes out the parts that only follow you from site to site", "params", true);
+        protection(list, "Ask sites not to sell or share your data", "Global Privacy Control", "gpc", true);
+        protection(list, "Ask sites not to track you", "Do Not Track, an older sign that few sites follow", "dnt", false);
+        protection(list, "Don't tell other sites where you come from", null, "referrer", false);
+        list.addView(ui.section("What pages can find out"));
+        if (!Engine.hasStartScripts()) list.addView(panels.note("Your Android System WebView is too old for these to always work. Update it in the Play Store."));
+        protection(list, "Make your phone harder to recognize", "Blurs what canvas, sound, graphics and hardware tell about it", "fp", false);
+        protection(list, "Hide your internet address in calls", "Calls then need the relay of the service, and fail where it has none", "webrtc", false);
+        protection(list, "Block 3D graphics (WebGL)", "Maps and games need it", "webgl", false);
+        protection(list, "Block WebGPU", null, "webgpu", false);
+        protection(list, "Block motion sensors and devices", null, "sensors", false);
+        protection(list, "Block hidden reports when you leave or tap", null, "beacons", false);
+        protection(list, "Block reading the clipboard and your place", null, "clipboard", false);
+        String off = Core.get("p_off", "");
+        if (!off.isEmpty()) list.addView(ui.row(0, "Sites without these protections", off.replace(" ", ", "), () -> {
+            String[] sites = off.split(" ");
+            new AlertDialog.Builder(browser).setTitle("Tap a site to protect it again").setItems(sites, (d, which) -> {
+                Core.setPrivacyOff("https://" + sites[which] + "/", false);
+                App.saveSoon();
+                browser.applyScripts();
+                browser.replace(privacy());
+            }).setNegativeButton("Close", null).show();
+        }));
+        page.addView(ui.scroll(list), Panels.fill());
+        return page;
+    }
+
+    /** What holds for one site only. */
+    View site(Tab tab) {
+        String url = tab.url;
+        LinearLayout page = panels.page(Core.describe(url)[1]);
+        LinearLayout list = ui.column();
+        list.addView(ui.toggle(R.drawable.ic_lock, "Privacy protections", "Turn off if the site doesn't work", !Core.privacyOff(url), on -> {
+            Core.setPrivacyOff(url, !on);
+            siteChanged();
+        }));
+        page.addView(ui.scroll(list), Panels.fill());
+        return page;
+    }
+
+    private void siteChanged() {
+        App.saveSoon();
+        browser.applyScripts();
+        browser.reloadOrStop();
     }
 
     // Blocking

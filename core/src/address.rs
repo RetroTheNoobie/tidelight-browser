@@ -56,14 +56,18 @@ pub fn resolve(input: &str, engine: &str) -> Target {
 
 pub fn search_url(words: &str, engine: &str) -> String {
     let (_, _, address) = ENGINES.iter().find(|e| e.0 == engine).unwrap_or(&ENGINES[0]);
-    let mut url = address.to_string();
+    format!("{address}{}", escape(words))
+}
+
+pub fn escape(words: &str) -> String {
+    let mut out = String::new();
     for byte in words.bytes() {
         match byte {
-            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => url.push(byte as char),
-            _ => url.push_str(&format!("%{byte:02X}")),
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(byte as char),
+            _ => out.push_str(&format!("%{byte:02X}")),
         }
     }
-    url
+    out
 }
 
 /// What happens to a link that a page or another app wants to open.

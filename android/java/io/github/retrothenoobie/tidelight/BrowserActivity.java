@@ -336,7 +336,20 @@ public class BrowserActivity extends Activity {
             text.setGravity(Gravity.CENTER);
             text.setPadding(0, ui.dp(10), 0, ui.dp(22));
             failureView.addView(text);
-            failureView.addView(ui.action("Try again", this::reloadOrStop), new LinearLayout.LayoutParams(Ui.WRAP, ui.dp(48)));
+            if (tab.failure.length == 4) {
+                failureView.addView(ui.action("Go back", this::leaveFailure), new LinearLayout.LayoutParams(Ui.WRAP, ui.dp(48)));
+                String instead = tab.failure[3];
+                TextView on = ui.text(tab.failure[2], 15, ui.warning);
+                on.setGravity(Gravity.CENTER);
+                on.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16));
+                on.setOnClickListener(v -> {
+                    Core.allowUnencrypted(instead);
+                    load(instead);
+                });
+                failureView.addView(on);
+            } else {
+                failureView.addView(ui.action("Try again", this::reloadOrStop), new LinearLayout.LayoutParams(Ui.WRAP, ui.dp(48)));
+            }
         }
         showProgress(tab);
     }
@@ -507,7 +520,9 @@ public class BrowserActivity extends Activity {
     // Going places
 
     /** Opens a website in this tab. */
-    void load(String url) {
+    void load(String address) {
+        String gate = Core.gate(address, false);
+        String url = gate.isEmpty() ? address : gate;
         closePanels();
         closeFind();
         tab.failure = null;
@@ -521,7 +536,7 @@ public class BrowserActivity extends Activity {
             show(tab.web);
             rest(AWAKE);
         }
-        tab.web.loadUrl(url);
+        Pages.open(tab.web, url, "");
         changed(tab);
     }
 
@@ -581,6 +596,10 @@ public class BrowserActivity extends Activity {
             return true;
         }
         return false;
+    }
+
+    private void leaveFailure() {
+        if (!goBack()) close(tab.id);
     }
 
     private void back() {

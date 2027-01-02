@@ -3,4 +3,4 @@
 set -euo pipefail
 cd "$(dirname "$0")/../core"
 cargo test --locked
-if command -v node > /dev/null; then node ../tests/youtube.js; fi
+if command -v node > /dev/null; then node ../tests/youtube.js; node ../tests/privacy.js; fi

@@ -47,6 +47,9 @@ PAGES = {
                  'p.textContent="Buy an anchor";document.body.appendChild(p)},900)</script>'),
     '/sign': page('Sign page', '<p>Please sign in<input type=password>'),
     '/typed': page('Typing page', '<p>Write here<p><input style="font-size:24px" placeholder="Your note">'),
+    '/probe': page('Probe page', '<p>Looking<script>document.title="Cores "+navigator.hardwareConcurrency+" gpc "+navigator.globalPrivacyControl'
+                   '+" motion "+(typeof DeviceMotionEvent)</script>'),
+    '/links': page('Links page', '<p><a href="/two?utm_source=tide&a=1">Follow the tide</a>'),
     '/files': page('Files page', '<p><a href="/tides.bin">Get the file</a>'),
     '/secret': page('Secretpage', '<script>document.cookie="secretmark=1;max-age=99999";localStorage.secretmark="secretmark"</script>'),
 }
@@ -69,8 +72,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                              'document.title="Scripted"</script>' % tides))
         elif self.path == '/tides.bin':
             self.answer(FILE, 'application/octet-stream', [('Content-Disposition', 'attachment; filename="tides.bin"')])
-        elif self.path in PAGES:
-            self.answer(PAGES[self.path])
+        elif self.path.split('?')[0] in PAGES:
+            self.answer(PAGES[self.path.split('?')[0]])
         else:
             self.send_error(404)
 
@@ -205,6 +208,12 @@ def swipe_up():
     width, height = map(int, re.findall(r'(\d+)x(\d+)', shell('wm size'))[-1])
     shell('input swipe %d %d %d %d 300' % (width // 2, height * 3 // 4, width // 2, height // 4))
     time.sleep(1)
+
+
+def wait_title(text):
+    tap('tab open' if find('1 tab open', screen()) else 'tabs open')
+    wait(text)
+    tap('Close')
 
 
 def close_panels():
@@ -609,13 +618,64 @@ def main(apk):
     tap('DELETE') if find('DELETE', screen()) else tap('Delete')
     time.sleep(2)
     close_panels()
-    visit('/ads', 'Calm sea today')
+
+    step('cleans links, and warns before a site without encryption')
+    close_panels()
+    visit('/links', 'Follow the tide')
+    tap('Follow the tide')
+    wait('The light is on')
+    assert requests[-1][1] != '/two?utm_source=tide&a=1' and any(r[1] == '/two?a=1' for r in requests[-3:]), requests[-3:]
+    menu('Settings')
+    tap('Privacy')
+    shot('privacy')
+    tap('Strict')
+    wait('Strict')
+    close_panels()
+    type_address(SITE + '/probe')
+    wait('No encrypted connection', 60)
+    shot('no-encryption')
+    tap('Open it without encryption')
+    wait_title('Cores 4 gpc true motion undefined')
+    menu('This site')
+    tap('Privacy protections')
+    tap('Close')
+    wait_title('motion function')
+    menu('Settings')
+    tap('Privacy')
+    tap('Standard')
+    tap('Close')
+
+    step('completes addresses, and searches with an own engine')
+    close_panels()
+    tap_at(find('Address: ', screen()))
+    wait('Clear text')
+    shell('input text 10.0')
+    wait(SITE[7:])
+    shot('completed')
+    shell('input keyevent ENTER')
+    time.sleep(4)
+    assert requests[-1][1] in ('/', '/favicon.ico'), requests[-1]
+    menu('Settings')
+    tap('Your own search engines')
+    tap('Add a search engine')
+    for field, text in (('Name', 'Tide finder'), ('Keyword', 'tf'), ('Address with', SITE + '/two?q=%')):
+        tap(field)
+        shell("input text '%s'" % text.replace(' ', '%s'))
+    # Together these two would be a space for this command.
+    shell('input text s')
+    tap('SAVE') if find('SAVE', screen()) else tap('Save')
+    time.sleep(1)
+    shot('engines')
+    close_panels()
+    type_address('tf low water')
+    wait('The light is on')
+    assert any(r[1] == '/two?q=low%20water' for r in requests[-3:]), requests[-3:]
     menu('Settings')
 
     step('changes the theme and keeps the tabs')
     tap('Theme')
     tap('Dark')
-    wait('Calm sea today')
+    wait('The light is on')
     assert light_pixel(), 'a page without colours of its own is dark, so its black text is unreadable'
     menu('Settings')
     shot('settings-dark')

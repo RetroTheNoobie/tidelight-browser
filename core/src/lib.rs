@@ -6,6 +6,7 @@ mod blocker;
 mod browser;
 mod filters;
 mod lists;
+mod privacy;
 mod scripts;
 mod sha256;
 mod store;
@@ -237,7 +238,10 @@ fn run(op: i32, args: &[String]) -> Vec<String> {
         25 => return yes(b.site_allowed(text(0))),
         26 => b.set_site_allowed(text(0), text(1) == "1"),
         27 => return b.allowed_sites().cloned().collect(),
-        28 => return ENGINES.iter().flat_map(|(id, name, _)| [id.to_string(), name.to_string()]).collect(),
+        28 => {
+            let own = b.engines().into_iter().flat_map(|[word, name, _]| [format!("own:{word}"), name]);
+            return ENGINES.iter().flat_map(|(id, name, _)| [id.to_string(), name.to_string()]).chain(own).collect();
+        }
         30 => b.reload_settings(),
         31 => b.name_visit(text(0), text(1)),
         42 => {
@@ -257,6 +261,21 @@ fn run(op: i32, args: &[String]) -> Vec<String> {
         // Starts with 1 if they were kept; then the lines that do nothing.
         50 => return b.set_rules(text(0)).map_or(vec!["0".into()], |bad| std::iter::once("1".into()).chain(bad).collect()),
         51 => b.refresh_lists(),
+        // Address, and 1 for a redirect. No answer means the warning page.
+        80 => return b.gate(text(0), text(1) == "1", now()).into_iter().collect(),
+        81 => b.allow_unencrypted(text(0)),
+        82 => return b.downgrade(text(0)).into_iter().collect(),
+        83 => return privacy::target(text(0)).into_iter().collect(),
+        84 => return vec![b.privacy_level().into()],
+        85 => b.set_privacy_level(text(0)),
+        86 => return yes(b.privacy_off(text(0))),
+        87 => b.set_privacy_off(text(0), text(1) == "1"),
+        88 => return yes(b.protects(text(0))),
+        90 => return b.complete(text(0)).into_iter().collect(),
+        91 => return b.engines().into_iter().flatten().collect(),
+        // What is wrong with it: word, name, address, or nothing.
+        92 => return vec![b.set_engine(text(0), text(1), text(2)).into()],
+        93 => b.remove_engine(text(0)),
         _ => {}
     }
     none()

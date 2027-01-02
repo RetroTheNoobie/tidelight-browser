@@ -5,11 +5,13 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.text.Editable;
 import android.text.InputType;
+import android.text.Selection;
 import android.text.TextWatcher;
 import android.text.format.DateUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
@@ -122,14 +124,31 @@ final class Panels {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
 
+            private boolean grew;
+            private boolean own;
+
             @Override
-            public void onTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int count, int after) {
+                grew = after > count;
+            }
 
             @Override
             public void afterTextChanged(Editable typed) {
+                if (own) return;
                 found.removeAllViews();
                 if (typed.toString().equals(before)) return;
-                List<Core.Page> pages = Core.suggest(typed.toString());
+                String start = typed.toString();
+                // Only at the end, after something new, and never while the keyboard is still forming a word.
+                if (grew && Selection.getSelectionEnd(typed) == typed.length() && BaseInputConnection.getComposingSpanStart(typed) < 0) {
+                    String whole = Core.complete(start);
+                    if (!whole.isEmpty()) {
+                        own = true;
+                        typed.append(whole.substring(start.length()));
+                        own = false;
+                        Selection.setSelection(typed, typed.length(), start.length());
+                    }
+                }
+                List<Core.Page> pages = Core.suggest(start);
                 // The best one is nearest to the keyboard.
                 Collections.reverse(pages);
                 for (Core.Page each : pages) {
@@ -211,6 +230,7 @@ final class Panels {
                 }));
             }
         }
+        if (site && !App.isPrivate) entry(sheet, R.drawable.ic_globe, "This site", () -> browser.open(options.site(tab)));
         if (!App.isPrivate) entry(sheet, R.drawable.ic_sliders, "Settings", () -> browser.open(options.settings()));
         ScrollView scroll = new ScrollView(browser);
         scroll.addView(sheet);
@@ -327,6 +347,30 @@ final class Panels {
         if (!marks.isEmpty()) list.addView(note("Hold a bookmark to rename it."));
         page.addView(ui.scroll(list), fill());
         return page;
+    }
+
+    interface Save {
+        /** False when something is missing, and the form stays. */
+        boolean now();
+    }
+
+    /** A small window with some fields. */
+    void form(String title, EditText[] fields, Save save) {
+        LinearLayout around = ui.column();
+        around.setPadding(ui.dp(18), ui.dp(10), ui.dp(18), 0);
+        for (EditText field : fields) {
+            LinearLayout.LayoutParams place = Ui.wide(ui.dp(48));
+            place.bottomMargin = ui.dp(8);
+            around.addView(field, place);
+        }
+        ScrollView scroll = new ScrollView(browser);
+        scroll.addView(around);
+        AlertDialog dialog = new AlertDialog.Builder(browser).setTitle(title).setView(scroll)
+                .setPositiveButton("Save", null).setNegativeButton("Cancel", null).show();
+        // Set here, because the usual way always closes the window.
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            if (save.now()) dialog.dismiss();
+        });
     }
 
     private void rename(Core.Page mark) {

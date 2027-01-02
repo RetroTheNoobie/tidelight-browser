@@ -25,16 +25,16 @@ Tidelight for Android stands. Names of features describe them; looks, texts and 
 | 2 Time Machine | Tabs of another day | done | The last 60 days |
 | 2 Time Machine | Size limit, delete all, list of sites never saved | done | 100 MB to 2 GB |
 | 2 Time Machine | Never private tabs, typed text, sign-in and payment pages | done | A page with typed text is not saved at all |
-| 3 Privacy | HTTPS-only with a warning page | to do |  |
-| 3 Privacy | Tracking parameters taken out of addresses | to do |  |
-| 3 Privacy | Fingerprint resistance (canvas, audio, hardware, WebGL) | to do |  |
-| 3 Privacy | Switches for WebGL, WebGPU, sensors, beacons, clipboard | to do |  |
-| 3 Privacy | Standard, strict and custom profiles, per-site exceptions | to do |  |
-| 3 Privacy | GPC, DNT, strict referrer | to do |  |
-| 3 Privacy | WebRTC without the public IP address | to do |  |
+| 3 Privacy | HTTPS-only with a warning page | done | Typed and tapped http addresses are tried over https first |
+| 3 Privacy | Tracking parameters taken out of addresses | done | Not for redirects, which break easily |
+| 3 Privacy | Fingerprint resistance (canvas, audio, hardware, WebGL) | done | In the page itself, so a determined site can notice it. Needs a WebView from 2021 or newer |
+| 3 Privacy | Switches for WebGL, WebGPU, sensors, beacons, clipboard | done |  |
+| 3 Privacy | Standard, strict and custom profiles, per-site exceptions | done | Private tabs have all of strict but HTTPS-only |
+| 3 Privacy | GPC, DNT, strict referrer | done | As headers only for pages that Tidelight opens itself: WebView lets no app change the headers of the other requests |
+| 3 Privacy | WebRTC without the public IP address | done | Calls only through the relay of the service |
 | 3 Privacy | Third-party cookies blocked | done | Since 0.1.0, WebView's default |
-| 4 Address bar | Completes addresses in place from history and bookmarks | to do |  |
-| 4 Address bar | Own search engines with keywords | to do |  |
+| 4 Address bar | Completes addresses in place from history and bookmarks | done | Not while the keyboard still forms a word |
+| 4 Address bar | Own search engines with keywords | done | And @bing for the built-in ones |
 | 5 Tabs | Pin, duplicate, mute, reorder, reopen closed tab | to do |  |
 | 5 Tabs | Favicons | to do |  |
 | 5 Tabs | Zoom for each site | to do |  |

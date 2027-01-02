@@ -26,6 +26,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.json.JSONArray;
@@ -88,9 +89,24 @@ final class Pages {
      * shows a page inside itself, which make some websites refuse to work.
      */
     static void applyDesktop(WebView web, boolean desktop) {
-        String agent = WebSettings.getDefaultUserAgent(web.getContext()).replace("; wv)", ")").replace("Version/4.0 ", "");
+        // Like Chrome: no name of the phone, and only the first number of the version.
+        String agent = WebSettings.getDefaultUserAgent(web.getContext()).replace("Version/4.0 ", "")
+                .replaceFirst("\\([^)]*\\)", "(Linux; Android 10; K)").replaceFirst("(Chrome/\\d+)[.\\d]*", "$1.0.0.0");
         if (desktop) agent = agent.replaceFirst("\\([^)]*\\)", "(X11; Linux x86_64)").replace(" Mobile ", " ");
         web.getSettings().setUserAgentString(agent);
+    }
+
+    /** Opens an address, and says that the person doesn't want to be followed. `from` is the page with the link. */
+    static void open(WebView web, String url, String from) {
+        Map<String, String> headers = new HashMap<>();
+        if (Core.protects("gpc")) headers.put("Sec-GPC", "1");
+        if (Core.protects("dnt")) headers.put("DNT", "1");
+        Uri origin = Uri.parse(from);
+        // As browsers do it: the site, without the page, and nothing at all from https to http.
+        if (origin.getHost() != null && !Core.protects("referrer") && (url.startsWith("https:") || "http".equals(origin.getScheme()))) {
+            headers.put("Referer", origin.getScheme() + "://" + origin.getEncodedAuthority().replaceFirst(".*@", "") + "/");
+        }
+        web.loadUrl(url, headers);
     }
 
     /** Requests of the workers that websites leave running don't pass through the page. */
@@ -153,8 +169,16 @@ final class Pages {
             String url = request.getUrl().toString();
             String kind = Core.classify(url);
             if (kind.equals("web")) {
-                if (request.isForMainFrame()) opening = url;
-                return false;
+                if (!request.isForMainFrame()) return false;
+                String to = Core.gate(url, request.isRedirect());
+                if (to.isEmpty()) {
+                    unencrypted(url);
+                    return true;
+                }
+                opening = to;
+                if (to.equals(url)) return false;
+                open(view, to, tab.url);
+                return true;
             }
             // A frame inside the page may only ask after a tap.
             if (kind.equals("external") && (request.isForMainFrame() || request.hasGesture())) browser.askToLeave(tab, url);
@@ -270,8 +294,19 @@ final class Pages {
             return url.substring(url.indexOf(':') + 1);
         }
 
-        private void fail(String url, String title, String text) {
-            tab.failure = new String[] {title, text};
+        /** A site that Tidelight wanted over https and that only works without. */
+        private void unencrypted(String url) {
+            fail(url, "No encrypted connection", "This site doesn't seem to offer one. Without it, others on the way can read and change "
+                    + "what you see and type. You chose to be asked.", "Open it without encryption", url);
+        }
+
+        private void fail(String url, String... failure) {
+            String plain = Core.downgrade(url);
+            if (!plain.isEmpty() && failure.length == 2) {
+                unencrypted(plain);
+                return;
+            }
+            tab.failure = failure;
             tab.failedUrl = url;
             tab.url = url;
             tab.title = "";

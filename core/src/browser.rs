@@ -1,12 +1,12 @@
 //! What the browser knows: tabs, bookmarks, history and settings.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
-use crate::address::{self, host_of};
+use crate::address::{self, host_of, is_under};
 use crate::blocker::{is_allowed, site_of, Blocker};
 use crate::lists::{self, States};
-use crate::{filters, scripts, store};
+use crate::{filters, privacy, scripts, store};
 
 const HISTORY_LIMIT: usize = 2000;
 const DAY: i64 = 24 * 60 * 60;
@@ -58,6 +58,11 @@ pub struct Browser {
     allowed: BTreeSet<String>,
     blocker: Blocker,
     lists: States,
+    /// For this run of the app only.
+    seed: u32,
+    unencrypted: HashSet<String>,
+    /// The last address that was changed to https, and when.
+    upgraded: Option<(String, i64)>,
     dirty: Dirty,
 }
 
@@ -88,6 +93,9 @@ impl Browser {
             allowed: BTreeSet::new(),
             blocker: Blocker::new(),
             lists: States::new(),
+            seed: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |t| t.subsec_nanos() ^ t.as_secs() as u32),
+            unencrypted: HashSet::new(),
+            upgraded: None,
             dirty: Dirty::default(),
         };
         browser.reload_settings();
@@ -393,7 +401,95 @@ impl Browser {
     }
 
     pub fn resolve(&self, text: &str) -> address::Target {
-        address::resolve(text, self.get("engine"))
+        let text = text.trim();
+        let engines = self.engines();
+        let search = |engine: &[String; 3], words: &str| address::Target::Web(engine[2].replace("%s", &address::escape(words.trim())));
+        if let Some((word, words)) = text.split_once(char::is_whitespace) {
+            if let Some(own) = engines.iter().find(|e| e[0].eq_ignore_ascii_case(word)) {
+                return search(own, words);
+            }
+            // `@bing tides` asks one of the others, once.
+            let built_in = word.strip_prefix('@').and_then(|name| address::ENGINES.iter().find(|e| e.0 == name));
+            if let Some((id, _, _)) = built_in {
+                return address::Target::Web(address::search_url(words.trim(), id));
+            }
+        }
+        let target = address::resolve(text, self.get("engine"));
+        match self.get("engine").strip_prefix("own:").and_then(|word| engines.iter().find(|e| e[0] == word)) {
+            Some(own) if target == address::Target::Web(address::search_url(text, "")) => search(own, text),
+            _ => target,
+        }
+    }
+
+    /// The person's own search engines: keyword, name, and address with `%s` for the words.
+    pub fn engines(&self) -> Vec<[String; 3]> {
+        let engine = |line: &str| <[String; 3]>::try_from(line.split('\t').map(str::to_string).collect::<Vec<_>>()).ok();
+        self.get("engines").lines().filter_map(engine).collect()
+    }
+
+    /// Adds or changes one. Returns what is wrong: `word`, `name` or `address`.
+    pub fn set_engine(&mut self, word: &str, name: &str, url: &str) -> &'static str {
+        let (word, name, url) = (word.trim(), name.trim(), url.trim());
+        let plain = |text: &str| !text.is_empty() && !text.contains(char::is_control);
+        if !plain(word) || word.contains(char::is_whitespace) || word.starts_with('@') || word.contains(['.', ':', '/']) {
+            return "word";
+        }
+        if !plain(name) {
+            return "name";
+        }
+        let host = host_of(&url.replace("%s", "x"));
+        if !plain(url) || !url.contains("%s") || host.is_none() || host != host_of(&url.replace("%s", "y")) || !url.starts_with("http") {
+            return "address";
+        }
+        let mut all = self.engines();
+        all.retain(|e| !e[0].eq_ignore_ascii_case(word));
+        all.push([word.to_lowercase(), name.into(), url.into()]);
+        self.keep_engines(&all);
+        ""
+    }
+
+    pub fn remove_engine(&mut self, word: &str) {
+        let mut all = self.engines();
+        all.retain(|e| e[0] != word);
+        self.keep_engines(&all);
+        if self.get("engine").strip_prefix("own:") == Some(word) {
+            self.set("engine", "");
+        }
+    }
+
+    fn keep_engines(&mut self, all: &[[String; 3]]) {
+        self.set("engines", &all.iter().map(|e| e.join("\t")).collect::<Vec<_>>().join("\n"));
+    }
+
+    /// Completes the start of an address from bookmarks and from sites with more than one visit (a page
+    /// counts once a day).
+    pub fn complete(&self, typed: &str) -> Option<String> {
+        if self.get("complete") == "0" || typed.chars().count() < 2 || typed.contains(char::is_whitespace) {
+            return None;
+        }
+        let lower = typed.to_ascii_lowercase();
+        let scheme = ["https://www.", "http://www.", "https://", "http://", "www."].into_iter().find(|s| lower.starts_with(s)).unwrap_or("");
+        let start = &typed[scheme.len()..];
+        if start.is_empty() {
+            return None;
+        }
+        let whole = start.contains('/');
+        let mut score: BTreeMap<&str, usize> = BTreeMap::new();
+        let visits = self.history.iter().map(|v| (v.url.as_str(), 1)).chain(self.bookmarks.iter().map(|b| (b.0.as_str(), 2)));
+        for (url, points) in visits {
+            let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+            let rest = rest.strip_prefix("www.").unwrap_or(rest);
+            // Only the site, unless the person went past it already.
+            let name = if whole { rest } else { &rest[..rest.find(['/', '?', '#']).unwrap_or(rest.len())] };
+            let begins = name.len() > start.len() && name.is_char_boundary(start.len());
+            let (head, tail) = name.split_at(if begins { start.len() } else { 0 });
+            if begins && !tail.is_empty() && if whole { head == start } else { head.eq_ignore_ascii_case(start) } {
+                *score.entry(name).or_default() += points;
+            }
+        }
+        // The most visited one, and of several the shortest.
+        let (best, _) = score.into_iter().filter(|s| s.1 > 1).max_by_key(|(name, points)| (*points, std::cmp::Reverse(name.len())))?;
+        Some(format!("{typed}{}", &best[start.len()..]))
     }
 
     /// Blocking is on unless it was turned off.
@@ -429,10 +525,97 @@ impl Browser {
 
     /// The script for the start of every page.
     pub fn start_script(&self) -> String {
-        if self.get("block") == "0" || self.get("videoads") == "0" {
-            return String::new();
+        let mut script = String::new();
+        if self.get("block") != "0" && self.get("videoads") != "0" {
+            script.push_str(&scripts::youtube(self.allowed_sites()));
         }
-        scripts::youtube(self.allowed_sites())
+        let on: Vec<String> =
+            ["gpc"].iter().chain(&privacy::SWITCHES).filter(|name| self.protects(name)).map(|name| format!("{name}:1,")).collect();
+        if !on.is_empty() {
+            let off = scripts::quote_all(self.words("p_off"));
+            script.push_str(&format!("({})({{{}off:{off},seed:{}}});", privacy::SCRIPT.trim_end(), on.concat(), self.seed));
+        }
+        script
+    }
+
+    // Privacy
+
+    /// Whether a protection is on: one of `privacy::SWITCHES`, or `gpc`, `params`, `https`.
+    /// Private tabs have all that don't keep pages from opening.
+    pub fn protects(&self, name: &str) -> bool {
+        let value = self.get(&format!("p_{name}"));
+        match name {
+            "gpc" | "params" => value != "0",
+            "https" => value == "1",
+            _ if self.private => privacy::level("strict").is_some_and(|all| all.contains(&name)),
+            _ => value == "1",
+        }
+    }
+
+    /// `standard`, `strict` or `custom`, by what is on.
+    pub fn privacy_level(&self) -> &'static str {
+        let is = |level: &str| {
+            let on = privacy::level(level).unwrap_or_default();
+            self.protects("gpc") && self.protects("params") && ["https"].iter().chain(&privacy::SWITCHES).all(|n| (self.get(&format!("p_{n}")) == "1") == on.contains(n))
+        };
+        if is("standard") { "standard" } else if is("strict") { "strict" } else { "custom" }
+    }
+
+    pub fn set_privacy_level(&mut self, level: &str) {
+        let Some(on) = privacy::level(level) else { return };
+        self.set("p_gpc", "1");
+        self.set("p_params", "1");
+        for name in ["https"].iter().chain(&privacy::SWITCHES) {
+            self.set(&format!("p_{name}"), if on.contains(name) { "1" } else { "0" });
+        }
+    }
+
+    /// Whether the person turned the protections off for a site.
+    pub fn privacy_off(&self, url: &str) -> bool {
+        host_of(url).is_some_and(|host| self.words("p_off").iter().any(|site| is_under(&host, site)))
+    }
+
+    pub fn set_privacy_off(&mut self, url: &str, off: bool) {
+        let Some(host) = host_of(url) else { return };
+        let mut sites = self.words("p_off");
+        sites.retain(|site| !is_under(&host, site));
+        if off {
+            sites.push(host.strip_prefix("www.").unwrap_or(&host).to_string());
+        }
+        self.set("p_off", &sites.join(" "));
+    }
+
+    /// Where to go instead of `url`: the same address when it is fine, another one to open in its place,
+    /// or nothing when a site keeps leading away from https, which the warning page explains.
+    pub fn gate(&mut self, url: &str, redirect: bool, now: i64) -> Option<String> {
+        if self.privacy_off(url) {
+            return Some(url.to_string());
+        }
+        let mut to = if self.protects("params") && !redirect { privacy::without_tracking(url) } else { url.to_string() };
+        if self.protects("https") {
+            let host = host_of(url).unwrap_or_default();
+            if let Some(better) = privacy::encrypted(&to).filter(|_| !self.unencrypted.contains(&host)) {
+                let again = redirect && self.upgraded.as_ref().is_some_and(|(last, at)| *last == better && now - at < 10);
+                self.upgraded = Some((better.clone(), now));
+                if again {
+                    return None;
+                }
+                to = better;
+            }
+        }
+        Some(to)
+    }
+
+    /// The address without encryption of a page that failed, if Tidelight itself had changed it.
+    pub fn downgrade(&self, url: &str) -> Option<String> {
+        let (last, _) = self.upgraded.as_ref()?;
+        let same = |a: &str, b: &str| a.trim_end_matches('/') == b.trim_end_matches('/');
+        (self.protects("https") && same(last, url)).then(|| format!("http{}", last.strip_prefix("https").unwrap_or_default()))
+    }
+
+    /// The person accepts a site without encryption, until the app ends.
+    pub fn allow_unencrypted(&mut self, url: &str) {
+        self.unencrypted.extend(host_of(url));
     }
 
     // Public lists and own rules
@@ -803,6 +986,91 @@ mod tests {
         assert!(std::fs::read_to_string(&b.rule_files()[0]).unwrap().contains("a.com"));
         b.set("block", "0");
         assert!(b.lists_due(week * 2).is_none() && b.rule_files().is_empty());
+    }
+
+    #[test]
+    fn https_only() {
+        let folder = Folder::new("https");
+        let mut b = folder.open();
+        assert_eq!(b.gate("http://a.com/?utm_source=1", false, 1).unwrap(), "http://a.com/");
+        assert_eq!(b.gate("http://a.com/?utm_source=1", true, 1).unwrap(), "http://a.com/?utm_source=1", "a redirect stays as it is");
+        b.set("p_https", "1");
+        assert_eq!(b.gate("http://a.com/", false, 5).unwrap(), "https://a.com/");
+        assert_eq!(b.downgrade("https://a.com/").unwrap(), "http://a.com/");
+        assert_eq!(b.downgrade("https://b.com/"), None, "typed with https, so there is no way down");
+        assert_eq!(b.gate("http://a.com/", true, 6), None, "the site leads back to http");
+        b.allow_unencrypted("http://a.com/");
+        assert_eq!(b.gate("http://a.com/", true, 7).unwrap(), "http://a.com/");
+        b.set_privacy_off("http://www.c.com/x", true);
+        assert_eq!(b.gate("http://m.c.com/?fbclid=1", false, 9).unwrap(), "http://m.c.com/?fbclid=1");
+        b.set_privacy_off("http://www.c.com/x", false);
+        assert!(!b.privacy_off("http://c.com/"));
+    }
+
+    #[test]
+    fn privacy_levels() {
+        let folder = Folder::new("levels");
+        let mut b = folder.open();
+        assert_eq!(b.privacy_level(), "standard");
+        assert!(b.start_script().contains("gpc:1,off:[],seed:") && !b.start_script().contains("fp:1"));
+        b.set_privacy_level("strict");
+        assert!(b.privacy_level() == "strict" && b.protects("https") && b.start_script().contains("fp:1,"));
+        b.set("p_fp", "0");
+        assert_eq!(b.privacy_level(), "custom");
+        b.set_privacy_level("standard");
+        assert!(b.privacy_level() == "standard" && !b.protects("fp"));
+        save(&mut b);
+        let private = Browser::open(&folder.0, true);
+        assert!(private.protects("fp") && !private.protects("https"));
+    }
+
+    #[test]
+    fn own_engines() {
+        let folder = Folder::new("engines");
+        let mut b = folder.open();
+        let web = |url: &str| address::Target::Web(url.into());
+        assert_eq!(b.set_engine("wr", "Wrecks", "https://wrecks.example/find?q=%s&x"), "");
+        assert_eq!(b.resolve("WR old ships"), web("https://wrecks.example/find?q=old%20ships&x"));
+        assert_eq!(b.resolve("wr"), web("https://duckduckgo.com/?q=wr"));
+        assert_eq!(b.resolve("@bing wr x"), web("https://www.bing.com/search?q=wr%20x"));
+        b.set("engine", "own:wr");
+        assert_eq!(b.resolve("high tide"), web("https://wrecks.example/find?q=high%20tide&x"));
+        assert_eq!(b.resolve("example.com"), web("https://example.com"));
+        for (word, name, url, wrong) in [
+            ("a b", "n", "https://a.com/%s", "word"),
+            ("@a", "n", "https://a.com/%s", "word"),
+            ("a", "", "https://a.com/%s", "name"),
+            ("a", "n", "https://a.com/", "address"),
+            ("a", "n", "https://%s.com/", "address"),
+            ("a", "n", "javascript:%s", "address"),
+        ] {
+            assert_eq!(b.set_engine(word, name, url), wrong);
+        }
+        b.remove_engine("wr");
+        assert!(b.engines().is_empty() && b.resolve("high tide") == web("https://duckduckgo.com/?q=high%20tide"));
+    }
+
+    #[test]
+    fn completion() {
+        let folder = Folder::new("complete");
+        let mut b = folder.open();
+        for day in 0..3 {
+            b.visit("https://www.example.com/news?a=1", "", day * DAY);
+            b.visit("https://other.org/", "", day * DAY);
+        }
+        b.visit("https://exact.com/", "", 3);
+        b.bookmark("https://tides.example/Table", "Tides");
+        assert_eq!(b.complete("ex").unwrap(), "example.com");
+        assert_eq!(b.complete("EX").unwrap(), "EXample.com");
+        assert_eq!(b.complete("exac"), None, "visited only once");
+        assert_eq!(b.complete("https://exa").unwrap(), "https://example.com");
+        assert_eq!(b.complete("example.com/n").unwrap(), "example.com/news?a=1");
+        assert_eq!(b.complete("tid").unwrap(), "tides.example");
+        for none in ["e", "example.com", "ex am", "https://", "", "zz", "é"] {
+            assert_eq!(b.complete(none), None, "{none}");
+        }
+        b.set("complete", "0");
+        assert_eq!(b.complete("ex"), None);
     }
 
     #[test]
