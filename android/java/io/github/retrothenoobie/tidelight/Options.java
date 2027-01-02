@@ -1,5 +1,7 @@
 package io.github.retrothenoobie.tidelight;
 
+import static io.github.retrothenoobie.tidelight.Words.t;
+
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -28,7 +30,7 @@ final class Options {
     }
 
     /** A switch for one of the settings. */
-    private void setting(LinearLayout list, String title, String note, String key, boolean otherwise, Runnable then) {
+    void setting(LinearLayout list, String title, String note, String key, boolean otherwise, Runnable then) {
         list.addView(ui.toggle(0, title, note, Core.get(key, otherwise ? "1" : "0").equals("1"), on -> {
             Core.set(key, on ? "1" : "0");
             App.saveSoon();
@@ -50,6 +52,7 @@ final class Options {
                     browser.closePanels();
                     browser.recreate();
                 }, this::settings);
+        list.addView(ui.row(R.drawable.ic_palette, t("Looks"), t("Colors, start page and bar"), () -> browser.open(panels.looks.view())));
         list.addView(ui.row(R.drawable.ic_globe, "Make Tidelight your main browser", "Links from other apps open here", this::openDefaultApps));
 
         list.addView(ui.row(R.drawable.ic_moon, "Tabs and energy", Energy.saves() ? "Saving energy now" : null, () -> browser.open(energy())));
@@ -272,7 +275,41 @@ final class Options {
         }));
         String[] sizes = {"", "As everywhere", "70", "Tiny", "85", "Small", "100", "Normal", "115", "Large", "130", "Larger", "150", "Largest", "200", "Double"};
         siteChoice(list, R.drawable.ic_info, "Text size", url, "zoom", sizes, tab, browser::applySettings);
+        if (Build.VERSION.SDK_INT >= 29) {
+            siteChoice(list, R.drawable.ic_moon, t("Dark colors"), url, "dark", new String[] {"", t("As everywhere"), "1", t("Always, while Tidelight is dark"), "0", t("Never")},
+                    tab, browser::applySettings);
+        }
+        list.addView(ui.row(R.drawable.ic_palette, t("Your styles (CSS)"), Core.siteValue(url, "css").isEmpty() ? null : t("In use"), () -> browser.open(code(tab, "css"))));
+        list.addView(ui.row(R.drawable.ic_code, t("Your script (JavaScript)"), Core.siteValue(url, "js").isEmpty() ? null : t("In use"), () -> browser.open(code(tab, "js"))));
         page.addView(ui.scroll(list), Panels.fill());
+        return page;
+    }
+
+    private View code(Tab tab, String kind) {
+        String url = tab.url;
+        boolean css = kind.equals("css");
+        LinearLayout page = panels.page(t(css ? "Your styles" : "Your script"));
+        page.addView(panels.note(t("For") + " " + Core.describe(url)[1] + ". " + t(css ? "They change how the site looks for you." :
+                "It can do everything that you can do on this site, so only use what you wrote or understand. Not in private tabs.")));
+        EditText text = ui.area(css ? "p { font-size: 20px }" : "document.title = 'Hello'");
+        text.setTypeface(android.graphics.Typeface.MONOSPACE);
+        text.setText(Core.siteValue(url, kind));
+        LinearLayout.LayoutParams place = Panels.fill();
+        place.setMargins(ui.dp(14), 0, ui.dp(14), 0);
+        page.addView(text, place);
+        LinearLayout bottom = ui.column();
+        bottom.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(12));
+        bottom.addView(ui.action(t("Save"), () -> {
+            if (text.length() > 64_000) {
+                browser.say(t("This is too long"));
+                return;
+            }
+            Core.setSiteValue(url, kind, text.getText().toString().trim());
+            browser.closePanel();
+            browser.replace(site(tab));
+            siteChanged();
+        }), Ui.wide(ui.dp(48)));
+        page.addView(bottom);
         return page;
     }
 

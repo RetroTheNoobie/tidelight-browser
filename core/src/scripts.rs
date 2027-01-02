@@ -56,6 +56,19 @@ pub fn youtube<'a>(sites: impl Iterator<Item = &'a String>) -> String {
     format!("({})({});", YOUTUBE.trim_end().trim_end_matches(';'), quote_all(sites))
 }
 
+/// The styles and scripts that the person wrote for sites: site, CSS, JavaScript.
+pub fn own(sites: &[(&str, &str, &str)]) -> String {
+    let all: Vec<String> = sites.iter().map(|(site, css, js)| format!("[{},{},{}]", quote(site), quote(css), quote(js))).collect();
+    format!(
+        "(function(l){{var h=location.hostname;l.forEach(function(x){{if(h!==x[0]&&!h.endsWith('.'+x[0]))return;\
+if(x[1]){{var add=function(){{var s=new CSSStyleSheet();s.replaceSync(x[1]);document.adoptedStyleSheets=document.adoptedStyleSheets.concat(s)}};\
+try{{add()}}catch(e){{var k=document.createElement('style');k.textContent=x[1];(document.head||document.documentElement).appendChild(k)}}}}\
+if(x[2]){{var go=function(){{try{{(0,eval)(x[2])}}catch(e){{console.error('Your script for this site failed: '+e)}}}};\
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go()}}}})}})([{}]);",
+        all.join(",")
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

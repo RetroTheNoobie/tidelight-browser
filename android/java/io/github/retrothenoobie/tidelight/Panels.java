@@ -36,6 +36,8 @@ final class Panels {
     final Options options;
     final TimeMachine machine;
     final TabsPanel tabs;
+    final Looks looks;
+    private final StartPage startPage;
 
     Panels(BrowserActivity browser) {
         this.browser = browser;
@@ -43,6 +45,8 @@ final class Panels {
         this.options = new Options(browser, this);
         this.machine = new TimeMachine(browser, this);
         this.tabs = new TabsPanel(browser, this);
+        this.looks = new Looks(browser, this);
+        this.startPage = new StartPage(browser);
     }
 
     /** A page of our own with a title. Its content goes below. */
@@ -72,28 +76,7 @@ final class Panels {
     // An empty tab
 
     void fillStart(LinearLayout start) {
-        start.removeAllViews();
-        start.setPadding(0, ui.dp(36), 0, ui.dp(16));
-        Ui.Horizon picture = ui.new Horizon();
-        picture.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        start.addView(picture, Ui.wide(ui.dp(150)));
-        TextView name = ui.heading(App.isPrivate ? "Private tab" : "Tidelight", 24);
-        name.setGravity(Gravity.CENTER);
-        start.addView(name);
-        TextView hint = ui.text(App.isPrivate
-                ? "When you close your private tabs, their history, cookies and site data are deleted. Files you download stay. "
-                    + "Websites and your internet provider can still see your visits."
-                : "Tap the bar below to search or open a site.", 15, ui.quiet);
-        hint.setGravity(Gravity.CENTER);
-        hint.setPadding(ui.dp(32), ui.dp(6), ui.dp(32), ui.dp(18));
-        start.addView(hint);
-        List<Core.Page> marks = Core.bookmarks();
-        if (marks.isEmpty()) return;
-        start.addView(ui.section("Bookmarks"));
-        for (int i = 0; i < Math.min(8, marks.size()); i++) {
-            Core.Page mark = marks.get(i);
-            start.addView(ui.site(R.drawable.ic_star, mark.url, mark.title, Core.describe(mark.url)[1], () -> browser.load(mark.url)));
-        }
+        startPage.fill(start);
     }
 
     // The address

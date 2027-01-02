@@ -36,6 +36,8 @@ final class Ui {
     final int onAccent;
     final int line;
     final int warning;
+    /** How much room rows and bars take, 1 being normal. */
+    final float room;
 
     Ui(Activity activity) {
         this.activity = activity;
@@ -52,25 +54,25 @@ final class Ui {
             onAccent = 0xFF1E1633;
             line = 0xFF342D4B;
             warning = 0xFFFFA58F;
-        } else if (dark) {
-            back = 0xFF0C1719;
-            surface = 0xFF182729;
-            text = 0xFFE4EFEE;
-            quiet = 0xFF93A8A8;
-            accent = 0xFFFFB45E;
-            onAccent = 0xFF2B1800;
-            line = 0xFF253739;
-            warning = 0xFFFFA58F;
         } else {
-            back = 0xFFEAF1F0;
-            surface = 0xFFFFFFFF;
-            text = 0xFF102A2D;
-            quiet = 0xFF506769;
-            accent = 0xFF0B6B70;
-            onAccent = 0xFFFFFFFF;
-            line = 0xFFCFDDDC;
-            warning = 0xFFA8321A;
+            int[] colors = Core.colors(dark);
+            back = colors[0];
+            surface = colors[1];
+            text = colors[2];
+            quiet = colors[3];
+            accent = colors[4];
+            line = colors[5];
+            warning = colors[6];
+            onAccent = colors[7];
         }
+        String density = Core.get("density", "normal");
+        room = density.equals("compact") ? 0.84f : density.equals("roomy") ? 1.18f : 1;
+        // What the style can't know, as the colours may be the person's own.
+        android.view.Window window = activity.getWindow();
+        window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(back));
+        window.setStatusBarColor(back);
+        // Before Android 8.1 its buttons are always white.
+        if (dark || android.os.Build.VERSION.SDK_INT >= 27) window.setNavigationBarColor(back);
     }
 
     int dp(float size) {
@@ -166,8 +168,8 @@ final class Ui {
     /** A line of a menu or list: icon (0 for none), title, and a quieter text (or null). */
     LinearLayout row(int icon, CharSequence title, CharSequence note, Runnable action) {
         LinearLayout row = bar();
-        row.setMinimumHeight(dp(52));
-        row.setPadding(dp(18), dp(7), dp(18), dp(7));
+        row.setMinimumHeight(dp(52 * room));
+        row.setPadding(dp(18), dp(7 * room), dp(18), dp(7 * room));
         if (icon != 0) {
             LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(dp(24), dp(24));
             place.rightMargin = dp(16);
@@ -301,6 +303,42 @@ final class Ui {
                 paint.setColor(i == 0 ? quiet : (accent & 0xFFFFFF) | (0xD0 - i * 0x20) << 24);
                 canvas.drawLine(middle - radius * widths[i], y, middle + radius * widths[i], y, paint);
             }
+        }
+    }
+
+    /** Lines of waves from edge to edge. */
+    final class Waves extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path path = new android.graphics.Path();
+
+        @Override
+        public void draw(Canvas canvas) {
+            canvas.drawColor(back);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(1.5f));
+            paint.setColor(line);
+            float length = dp(64);
+            for (int row = 0; row * dp(34) < getBounds().height(); row++) {
+                float y = row * dp(34) + dp(17);
+                path.reset();
+                path.moveTo(-length + row % 2 * length / 2, y);
+                for (float x = 0; x < getBounds().width() + 2 * length; x += length) {
+                    path.rQuadTo(length / 4, -dp(9), length / 2, 0);
+                    path.rQuadTo(length / 4, dp(9), length / 2, 0);
+                }
+                canvas.drawPath(path, paint);
+            }
+        }
+
+        @Override
+        public void setAlpha(int alpha) {}
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter filter) {}
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.OPAQUE;
         }
     }
 }

@@ -94,6 +94,15 @@ final class Pages {
         } catch (NumberFormatException e) {
             web.getSettings().setTextZoom(100);
         }
+        String shade = Core.siteValue(url, "dark");
+        boolean darken = shade.isEmpty() ? Core.get("webdark", "0").equals("1") : shade.equals("1");
+        // Since Android 13 this does nothing under a light theme; before, the theme has to be asked.
+        if (Build.VERSION.SDK_INT >= 33) {
+            web.getSettings().setAlgorithmicDarkeningAllowed(darken);
+        } else if (Build.VERSION.SDK_INT >= 29) {
+            boolean night = ((BrowserActivity) web.getContext()).ui.dark;
+            web.getSettings().setForceDark(darken && night ? WebSettings.FORCE_DARK_ON : night ? WebSettings.FORCE_DARK_AUTO : WebSettings.FORCE_DARK_OFF);
+        }
         if (Build.VERSION.SDK_INT >= 26) web.getSettings().setSafeBrowsingEnabled(!Core.get("safe", "1").equals("0"));
     }
 

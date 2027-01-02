@@ -11,6 +11,7 @@ mod privacy;
 mod scripts;
 mod sha256;
 mod store;
+mod themes;
 mod timemachine;
 mod wire;
 
@@ -332,6 +333,24 @@ fn run(op: i32, args: &[String]) -> Vec<String> {
                 (entry.name, entry.kind, entry.place, entry.open) = (text(1).into(), text(2).into(), text(3).into(), text(4) == "1");
             }
         }
+        // Themes: id, name, 1 for dark, 1 for own, the seven colours.
+        150 => {
+            let theme = |t: themes::Theme| [t.id.clone(), t.name, flag(t.dark).into(), flag(t.id.starts_with("theme:")).into(), themes::hex(&t.colors)];
+            return b.themes().into_iter().flat_map(theme).collect();
+        }
+        // The colours to draw with, for light or dark.
+        151 => return b.colors(text(0) == "1").iter().map(|c| format!("{c:06X}")).collect(),
+        // Id or nothing, name, 1 for dark, colours. Returns the id, or nothing when the colours are wrong.
+        152 => return themes::colors(text(3)).map(|c| b.set_theme(text(0), text(1), text(2) == "1", &c)).into_iter().collect(),
+        153 => b.remove_theme(text(0)),
+        // Part, its contrast and the needed one, for each that is hard to read.
+        154 => {
+            let Some(colors) = themes::colors(text(0)) else { return none() };
+            let problem = |(part, has, needs): (&str, f64, f64)| [part.to_string(), format!("{has:.1}"), format!("{needs:.1}")];
+            return themes::problems(&colors).into_iter().flat_map(problem).collect();
+        }
+        155 => return b.themes().iter().find(|t| t.id == text(0)).map(themes::export).into_iter().collect(),
+        156 => return themes::import(text(0)).map(|(name, dark, colors)| b.set_theme("", &name, dark, &colors)).into_iter().collect(),
         143 => return vec![b.downloads_mut().next(number(0)).to_string()],
         113 => {
             let (now, others) = b.spaces();

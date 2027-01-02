@@ -1,5 +1,7 @@
 package io.github.retrothenoobie.tidelight;
 
+import static io.github.retrothenoobie.tidelight.Words.t;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
@@ -68,6 +70,9 @@ public class BrowserActivity extends Activity {
     private FrameLayout pageHolder;
     private final FrameLayout[] holders = new FrameLayout[2];
     private LinearLayout sides;
+    private FrameLayout barPlace;
+    private static final int PICK = 77;
+    private Picked picked;
     private int side;
     /** The other page of the split view, or null. */
     private Tab beside;
@@ -240,11 +245,14 @@ public class BrowserActivity extends Activity {
         FrameLayout track = new FrameLayout(this);
         track.setBackgroundColor(ui.line);
         track.addView(progressLine, Ui.FILL, Ui.FILL);
-        window.addView(track, Ui.wide(ui.dp(2)));
+        boolean above = Core.get("bar_place", "bottom").equals("top");
+        window.addView(track, above ? 0 : 1, Ui.wide(ui.dp(2)));
 
         buildFindBar();
         window.addView(findBar, Ui.wide(ui.dp(56)));
-        window.addView(buildBar(), Ui.wide(ui.dp(60)));
+        barPlace = new FrameLayout(this);
+        window.addView(barPlace, above ? 0 : window.getChildCount(), Ui.wide(ui.dp(60 * ui.room)));
+        newBar();
 
         panelHolder = new FrameLayout(this);
         panelHolder.setVisibility(View.GONE);
@@ -255,12 +263,56 @@ public class BrowserActivity extends Activity {
         setContentView(screen);
     }
 
+    /** The bar with the buttons that are chosen now. */
+    void newBar() {
+        barPlace.removeAllViews();
+        barPlace.addView(buildBar(), Ui.FILL, Ui.FILL);
+        if (tab != null) render();
+    }
+
+    /** Draws the start page anew after something about it changed. */
+    void freshStart() {
+        panels.fillStart(emptyView);
+    }
+
+    private void goHome() {
+        newTab("", 0);
+    }
+
+    private void bookmark() {
+        if (tab.isEmpty()) return;
+        boolean marked = Core.isBookmarked(tab.url);
+        if (marked) Core.removeBookmark(tab.url);
+        else Core.bookmark(tab.url, tab.title);
+        App.saveSoon();
+        say(t(marked ? "Bookmark removed" : "Bookmark added"));
+    }
+
+    interface Picked {
+        void file(Uri uri);
+    }
+
+    /** Lets the person choose a file for Tidelight itself. */
+    void pick(String type, Picked then) {
+        picked = then;
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType(type).addCategory(Intent.CATEGORY_OPENABLE), PICK);
+        } catch (ActivityNotFoundException e) {
+            picked = null;
+            say(t("There is no app to choose files with"));
+        }
+    }
+
     private View buildBar() {
         LinearLayout bar = ui.bar();
         bar.setBackgroundColor(ui.back);
         bar.setPadding(ui.dp(4), 0, ui.dp(4), 0);
-        backButton = ui.button(R.drawable.ic_back, "Back", this::back);
-        bar.addView(backButton, ui.dp(48), ui.dp(48));
+        backButton = ui.button(R.drawable.ic_back, t("Back"), this::back);
+        List<String> chosen = Looks.buttons();
+        int wide = ui.dp(chosen.size() > 3 ? 42 : 48);
+        if (chosen.contains("back")) bar.addView(backButton, wide, ui.dp(48));
+        if (chosen.contains("forward")) bar.addView(ui.button(R.drawable.ic_forward, t("Forward"), this::forward), wide, ui.dp(48));
+        if (chosen.contains("home")) bar.addView(ui.button(R.drawable.ic_home, t("Start page"), this::goHome), wide, ui.dp(48));
 
         LinearLayout pill = ui.bar();
         pill.setBackground(ui.pressable(ui.surface, 23));
@@ -297,8 +349,13 @@ public class BrowserActivity extends Activity {
             newTab("", 0);
             return true;
         });
-        bar.addView(tabsPlace, ui.dp(48), ui.dp(48));
-        bar.addView(ui.button(R.drawable.ic_menu, "Menu", () -> open(panels.menu(tab))), ui.dp(48), ui.dp(48));
+        if (chosen.contains("new")) bar.addView(ui.button(R.drawable.ic_plus, t("New tab"), () -> newTab("", 0)), wide, ui.dp(48));
+        if (chosen.contains("mark")) bar.addView(ui.button(R.drawable.ic_star, t("Bookmark"), this::bookmark), wide, ui.dp(48));
+        if (chosen.contains("share")) bar.addView(ui.button(R.drawable.ic_share, t("Share"), () -> {
+            if (!tab.isEmpty()) share(tab.url);
+        }), wide, ui.dp(48));
+        if (chosen.contains("tabs")) bar.addView(tabsPlace, wide, ui.dp(48));
+        bar.addView(ui.button(R.drawable.ic_menu, "Menu", () -> open(panels.menu(tab))), wide, ui.dp(48));
         return bar;
     }
 
@@ -557,6 +614,7 @@ public class BrowserActivity extends Activity {
     }
 
     void newTab(String url, long parent) {
+        if (url.isEmpty() && !App.isPrivate && Core.get("start", "").equals("site")) url = Core.get("start_url", "");
         select(add(url, parent).id);
     }
 
@@ -1001,6 +1059,12 @@ public class BrowserActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == PICK && picked != null) {
+            Picked then = picked;
+            picked = null;
+            if (result == RESULT_OK && data != null && data.getData() != null && "content".equals(data.getData().getScheme())) then.file(data.getData());
+            return;
+        }
         if (request != FILES || filesWanted == null) return;
         List<Uri> files = new ArrayList<>();
         if (result == RESULT_OK && data != null) {

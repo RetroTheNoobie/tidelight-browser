@@ -7,6 +7,7 @@ use crate::address::{self, host_of, is_under};
 use crate::blocker::{is_allowed, site_of, Blocker};
 use crate::downloads::{self, Downloads};
 use crate::lists::{self, States};
+use crate::themes::{self, Theme};
 use crate::{filters, privacy, scripts, store};
 
 const HISTORY_LIMIT: usize = 2000;
@@ -825,6 +826,13 @@ impl Browser {
         if self.get("block") != "0" && self.get("videoads") != "0" {
             script.push_str(&scripts::youtube(self.allowed_sites()));
         }
+        // Private tabs stay free of them: a script could carry something out.
+        if !self.private {
+            let own = self.own_scripts();
+            if !own.is_empty() {
+                script.push_str(&scripts::own(&own));
+            }
+        }
         let on: Vec<String> =
             ["gpc"].iter().chain(&privacy::SWITCHES).filter(|name| self.protects(name)).map(|name| format!("{name}:1,")).collect();
         if !on.is_empty() {
@@ -832,6 +840,61 @@ impl Browser {
             script.push_str(&format!("({})({{{}off:{off},seed:{}}});", privacy::SCRIPT.trim_end(), on.concat(), self.seed));
         }
         script
+    }
+
+    /// Site, CSS and JavaScript of the sites that have some.
+    pub fn own_scripts(&self) -> Vec<(&str, &str, &str)> {
+        let mut sites: BTreeMap<&str, (&str, &str)> = BTreeMap::new();
+        for (key, value) in self.settings.range("@".to_string()..) {
+            let Some((site, kind)) = key.strip_prefix('@').and_then(|k| k.split_once(' ')) else { continue };
+            match kind {
+                "css" => sites.entry(site).or_default().0 = value,
+                "js" => sites.entry(site).or_default().1 = value,
+                _ => {}
+            }
+        }
+        sites.into_iter().map(|(site, (css, js))| (site, css, js)).collect()
+    }
+
+    // Themes. Own ones are settings: `theme:number` with kind, colours and name.
+
+    pub fn themes(&self) -> Vec<Theme> {
+        let own = self.settings.iter().filter_map(|(key, value)| {
+            key.strip_prefix("theme:")?;
+            let mut parts = value.splitn(3, '\t');
+            let (dark, colors, name) = (parts.next()? == "dark", themes::colors(parts.next()?)?, parts.next()?);
+            Some(Theme { id: key.clone(), name: name.into(), dark, colors })
+        });
+        themes::built_in().chain(own).collect()
+    }
+
+    /// Changes an own theme, or makes one when `id` is empty.
+    pub fn set_theme(&mut self, id: &str, name: &str, dark: bool, colors: &themes::Colors) -> String {
+        let free = || (1..).map(|n| format!("theme:{n}")).find(|id| !self.settings.contains_key(id)).unwrap_or_default();
+        let id = if id.starts_with("theme:") { id.to_string() } else { free() };
+        let name = name.replace(['\t', '\n'], " ");
+        self.set(&id, &format!("{}\t{}\t{}", if dark { "dark" } else { "light" }, themes::hex(colors), name.trim()));
+        id
+    }
+
+    pub fn remove_theme(&mut self, id: &str) {
+        if id.starts_with("theme:") {
+            self.settings.remove(id);
+            self.dirty.settings = true;
+        }
+    }
+
+    /// The colours to draw with: those of the chosen theme with the accent colour of the person, and
+    /// last the colour for texts on the accent.
+    pub fn colors(&self, dark: bool) -> Vec<u32> {
+        let all = self.themes();
+        let chosen = self.get(if dark { "theme_dark" } else { "theme_light" });
+        let theme = all.iter().find(|t| t.id == chosen && t.dark == dark).or(all.iter().find(|t| t.dark == dark));
+        let mut colors = theme.map_or([0; 7], |t| t.colors);
+        if let Some(accent) = themes::color(self.get("accent")) {
+            colors[4] = themes::readable(accent, colors[0], colors[1], 4.5);
+        }
+        colors.into_iter().chain([themes::on(colors[4])]).collect()
     }
 
     // Privacy
@@ -1458,6 +1521,41 @@ mod tests {
         assert_eq!((b.site_value("http://a.com/", "zoom"), b.site_value("https://b.com/", "zoom")), ("130", ""));
         b.set_site_value("https://a.com/", "zoom", "");
         assert_eq!(b.site_value("http://a.com/", "zoom"), "");
+    }
+
+    #[test]
+    fn themes_of_the_person() {
+        let folder = Folder::new("themes");
+        let mut b = folder.open();
+        // What 0.1.0 looked like.
+        assert_eq!(b.colors(false), [0xEAF1F0, 0xFFFFFF, 0x102A2D, 0x506769, 0x0B6B70, 0xCFDDDC, 0xA8321A, 0xFFFFFF]);
+        let mut colors = b.themes()[0].colors;
+        colors[4] = 0x550055;
+        let id = b.set_theme("", "My\ttheme", false, &colors);
+        b.set("theme_light", &id);
+        save(&mut b);
+        let mut b = folder.open();
+        assert!(b.colors(false)[4] == 0x550055 && b.themes().last().unwrap().name == "My theme");
+        b.set("theme_dark", &id);
+        assert_eq!(b.colors(true)[0], 0x0C1719, "a light theme is never used for dark");
+        b.set("accent", "FFFF00");
+        assert!(themes::contrast(b.colors(false)[4], b.colors(false)[0]) >= 4.5);
+        b.set("accent", "");
+        b.remove_theme(&id);
+        assert_eq!(b.colors(false)[4], 0x0B6B70);
+    }
+
+    #[test]
+    fn styles_and_scripts_of_sites() {
+        let folder = Folder::new("own-scripts");
+        let mut b = folder.open();
+        b.set_site_value("https://www.a.com/", "css", "p{color:red}");
+        b.set_site_value("https://b.com/", "js", "x='</script>'");
+        b.set_site_value("https://c.com/", "zoom", "130");
+        assert_eq!(b.own_scripts(), [("a.com", "p{color:red}", ""), ("b.com", "", "x='</script>'")]);
+        assert!(b.start_script(false).contains("p{color:red}") && !b.start_script(false).contains("</script>"));
+        save(&mut b);
+        assert!(!Browser::open(&folder.0, true).start_script(false).contains("color:red"));
     }
 
     #[test]

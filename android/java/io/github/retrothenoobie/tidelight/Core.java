@@ -405,6 +405,67 @@ final class Core {
         ask(119, url, key, value);
     }
 
+    // Themes
+
+    static final class Theme {
+        String id;
+        String name;
+        boolean dark;
+        boolean own;
+        /** back, surface, text, quiet, accent, line, warning */
+        int[] colors;
+    }
+
+    static List<Theme> themes() {
+        String[] a = ask(150);
+        List<Theme> themes = new ArrayList<>();
+        for (int i = 0; i + 4 < a.length; i += 5) {
+            Theme theme = new Theme();
+            theme.id = a[i];
+            theme.name = a[i + 1];
+            theme.dark = "1".equals(a[i + 2]);
+            theme.own = "1".equals(a[i + 3]);
+            theme.colors = hex(a[i + 4].split(" "));
+            themes.add(theme);
+        }
+        return themes;
+    }
+
+    private static int[] hex(String[] all) {
+        int[] colors = new int[all.length];
+        for (int i = 0; i < all.length; i++) colors[i] = 0xFF000000 | Integer.parseInt(all[i], 16);
+        return colors;
+    }
+
+    /** The colors to draw with; the last one is for texts on the accent. */
+    static int[] colors(boolean dark) {
+        int[] colors = hex(ask(151, flag(dark)));
+        // Even if the core failed, something has to be on the screen.
+        return colors.length == 8 ? colors : new int[] {0xFFFFFFFF, 0xFFEEEEEE, 0xFF000000, 0xFF444444, 0xFF0B6B70, 0xFFCCCCCC, 0xFFA8321A, 0xFFFFFFFF};
+    }
+
+    static String setTheme(String id, String name, boolean dark, String colors) {
+        return one(152, id, name, flag(dark), colors);
+    }
+
+    static void removeTheme(String id) {
+        ask(153, id);
+    }
+
+    /** Part, its contrast and the needed one, for each that is hard to read. */
+    static String[] themeProblems(String colors) {
+        return ask(154, colors);
+    }
+
+    static String exportTheme(String id) {
+        return one(155, id);
+    }
+
+    /** Returns its identifier, or nothing if this is no theme. */
+    static String importTheme(String line) {
+        return one(156, line);
+    }
+
     // Downloads
 
     static final class Load {
