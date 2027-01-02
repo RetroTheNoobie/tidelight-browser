@@ -189,14 +189,18 @@ def wait(what, seconds=30):
         item = find(what, items)
         if item:
             return item
-        if time.time() > nudge and find('Menu', items) and find('Reload', items):
+        names = {i[1] for i in items}
+        if time.time() > nudge and {'Menu', 'Reload'} <= names and not {'Close', 'Close menu', 'Clear text'} & names:
             # Android sometimes goes on telling the texts of the page before. Covering the page wakes it up.
+            # Back only when the menu is there, or it would leave the page or the app.
             nudge = time.time() + 7
             tap_at(find('Menu', items))
-            back()
+            if 'Close menu' in {i[1] for i in screen()}:
+                back()
             continue
         if time.time() > end:
             shot('failed')
+            print(shell("logcat -d -b events -b system | grep %s | grep -E 'am_|wm_|has died|Killing|Force' | tail -25" % APP), flush=True)
             raise AssertionError('"%s" is not on the screen, but: %s' % (what, [t for i in items for t in i[:2] if t]))
         time.sleep(0.5)
 
@@ -232,6 +236,14 @@ def light_pixel():
 def type_address(text):
     items = screen()
     tap_at(find('Address: ', items) or find('Search or address', items) or wait('Search or address'))
+    for _ in range(4):
+        time.sleep(1)
+        items = screen()
+        if find('Clear text', items):
+            break
+        # The tap came while a panel was still closing.
+        print('   taps the address again', flush=True)
+        tap_at(find('Address: ', items) or wait('Search or address'))
     wait('Clear text')
     shell("input text '%s'" % text.replace(' ', '%s'))
     time.sleep(0.5)
@@ -268,9 +280,16 @@ def swipe_up():
 
 
 def wait_title(text):
-    tap('tab open' if find('1 tab open', screen()) else 'tabs open')
-    wait(text)
-    tap('Close')
+    # The list tells the titles of the moment it was opened, so it is opened again until the page has come.
+    for _ in range(8):
+        tap('tab open' if find('1 tab open', screen()) else 'tabs open')
+        wait('More for tabs')
+        there = find(text, screen())
+        tap('Close')
+        if there:
+            return
+        time.sleep(1.5)
+    raise AssertionError('No tab has the title "%s"' % text)
 
 
 def close_panels():
@@ -790,8 +809,8 @@ def keeping(apk):
     step('shows a copy without internet and without scripts, and what changed')
     shell('svc wifi disable; svc data disable')
     tap('10.0.2.2')
-    wait('Tide table')
-    tap_at([i for i in screen() if i[0] and 'Tide table' in i[0]][0])
+    # The page names itself anew, so the address tells.
+    tap_at(wait('/tide-table'))
     wait('Updated 2 times')
     shot('copy')
     tap('Links')
@@ -950,7 +969,7 @@ def tabs(apk):
     tap('Save energy')
     tap('Always')
     tap('Close')
-    wait('Saving energy now')
+    scroll_to('Saving energy now')
 
 
 def size_of(name):
