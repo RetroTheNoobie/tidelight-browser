@@ -332,6 +332,7 @@ final class VaultPanel {
         new AlertDialog.Builder(browser).setTitle(t("Delete the vault?")).setMessage(t("All passwords, cards, addresses and texts in it are lost for ever."))
                 .setPositiveButton(t("Delete everything in it"), (d, which) -> {
                     Vault.delete();
+                    browser.refresh();
                     browser.say(t("The vault is deleted"));
                 }).setNegativeButton(t("Cancel"), null).show();
     }

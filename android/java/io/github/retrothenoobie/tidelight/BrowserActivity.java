@@ -1071,7 +1071,7 @@ public class BrowserActivity extends Activity {
             View next = openPanels.peek();
             next.setVisibility(View.VISIBLE);
             // The page that was closed may have changed what this one tells.
-            if (shownNext && next.getTag() instanceof Again) replace(((Again) next.getTag()).view());
+            if (shownNext) refresh();
             return;
         }
         panelHolder.setVisibility(View.GONE);
@@ -1079,6 +1079,11 @@ public class BrowserActivity extends Activity {
         // Bookmarks may have changed.
         if (tab != null && tab.isEmpty()) panels.fillStart(emptyView);
         if (tab != null) render();
+    }
+
+    /** Makes the panel in front anew, if it is one that can change. */
+    void refresh() {
+        if (!openPanels.isEmpty() && openPanels.peek().getTag() instanceof Again) replace(((Again) openPanels.peek().getTag()).view());
     }
 
     void closePanels() {

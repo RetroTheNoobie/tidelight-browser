@@ -1378,6 +1378,7 @@ def vault(apk):
         confirm('Delete the vault')
         confirm('Delete everything in it')
         time.sleep(1)
+        close_panels()
         settings('Vault')
         wait('Make a vault?')
     finally:

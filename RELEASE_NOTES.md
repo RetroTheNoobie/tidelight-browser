@@ -28,6 +28,7 @@ Updating from 0.1.0 keeps your tabs, bookmarks, history and settings.
 
 - **The vault has no copy anywhere.** Turning off your screen lock, deleting the app or losing the phone destroys it. Export your passwords if you need a copy.
 - Ads in real YouTube videos could not be tested, only a stand-in.
+- Sign-ins of their own for workspaces need a recent Android System WebView, and could not be tested yet.
 - Sites on the home screen open inside Tidelight, not as windows of their own.
 - No extensions and no sync.
 - Some sites may not let you sign in, because cookies of other sites are blocked.

@@ -59,7 +59,7 @@ Tidelight for Android stands. Names of features describe them; looks, texts and 
 | 7 Looks | Toolbar with buttons to choose | done | Up to four and the menu, at the top or the bottom |
 | 8 Extras | Local statistics | done | Pages, sites, blocked requests and downloads. Never private tabs |
 | 8 Extras | Error page with network diagnostics | done | Network, name, server and encryption, one after another. Only the failed site is asked |
-| 8 Extras | Profiles | done | As sign-ins of their own for each workspace: cookies and site data are apart, history and bookmarks are shared. Needs a recent WebView |
+| 8 Extras | Profiles | done | As sign-ins of their own for each workspace: cookies and site data are apart, history and bookmarks are shared. Needs a recent WebView; the emulator of the tests has an older one, so this could not be tried there |
 | 8 Extras | Sites as apps (home-screen shortcuts) | done | An icon that opens the site in Tidelight, not in a window of its own. Needs Android 8 |
 | 8 Extras | Languages | done | English, German and Spanish |
 | 8 Extras | Export and import of the customization | done | One file with a fixed list of what may be in it. Scripts for sites and everything personal stay out |
