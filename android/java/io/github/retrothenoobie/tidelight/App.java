@@ -35,6 +35,7 @@ public final class App extends Application {
             if (Build.VERSION.SDK_INT >= 28) WebView.setDataDirectorySuffix(SUFFIX);
         }
         Core.start(getFilesDir().getPath(), isPrivate);
+        Numbers.zone();
         Lists.read();
         TimeMachine.tidy();
     }

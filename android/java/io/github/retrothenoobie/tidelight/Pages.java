@@ -278,6 +278,7 @@ final class Pages {
         @Override
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
             if (view != tab.web || !request.isForMainFrame()) return;
+            tab.checkable = error.getErrorCode() != ERROR_UNSAFE_RESOURCE && error.getErrorCode() != ERROR_REDIRECT_LOOP;
             String text;
             switch (error.getErrorCode()) {
                 case ERROR_HOST_LOOKUP:
@@ -312,6 +313,7 @@ final class Pages {
         public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
             handler.cancel();
             if (view != tab.web) return;
+            tab.checkable = true;
             // Without the scheme, because the engine itself may have changed http to https.
             if (afterScheme(error.getUrl()).equals(afterScheme(opening))) fail(error.getUrl(), NOT_SAFE, NOT_SAFE_TEXT);
         }

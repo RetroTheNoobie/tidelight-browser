@@ -444,6 +444,13 @@ public class BrowserActivity extends Activity {
                 failureView.addView(on);
             } else {
                 failureView.addView(ui.action("Try again", this::reloadOrStop), new LinearLayout.LayoutParams(Ui.WRAP, ui.dp(48)));
+                if (tab.checkable) {
+                    String failed = tab.failedUrl;
+                    TextView check = ui.text(t("Find out what is wrong"), 15, ui.accent);
+                    check.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16));
+                    check.setOnClickListener(v -> Checkup.open(this, failed));
+                    failureView.addView(check, new LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP));
+                }
             }
         }
         showProgress(tab);
@@ -737,6 +744,7 @@ public class BrowserActivity extends Activity {
                 ? "Something in the page made it fail. Your other tabs are fine."
                 : "Your phone needed the memory for something else. Your other tabs are fine."};
         died.failedUrl = died.url;
+        died.checkable = false;
         changed(died);
     }
 

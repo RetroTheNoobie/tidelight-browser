@@ -93,10 +93,15 @@ final class Pictures {
 
     /** With the history goes what shows where the person was. */
     static void forgetAll() {
+        forgetSince(0);
+    }
+
+    /** Those that were made since a moment, in milliseconds since 1970. */
+    static void forgetSince(long moment) {
         MEMORY.evictAll();
         WORK.execute(() -> {
             File[] files = new File(App.context.getCacheDir(), "pictures").listFiles();
-            if (files != null) for (File file : files) file.delete();
+            if (files != null) for (File file : files) if (file.lastModified() >= moment) file.delete();
         });
     }
 }

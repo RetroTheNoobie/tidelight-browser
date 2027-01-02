@@ -713,6 +713,98 @@ final class Core {
         return pages;
     }
 
+    /** Those of one folder, or those in none. */
+    static List<Page> bookmarksIn(String folder) {
+        String[] a = ask(160);
+        List<Page> pages = new ArrayList<>();
+        for (int i = 0; i + 2 < a.length; i += 3) if (a[i + 2].equals(folder)) pages.add(new Page(a[i], a[i + 1], 0, true));
+        return pages;
+    }
+
+    static void moveBookmark(String url, String folder) {
+        ask(161, url, folder);
+    }
+
+    /** Name and number of bookmarks of each folder. */
+    static List<String[]> folders() {
+        String[] a = ask(162);
+        List<String[]> folders = new ArrayList<>();
+        for (int i = 0; i + 1 < a.length; i += 2) folders.add(new String[] {a[i], a[i + 1]});
+        return folders;
+    }
+
+    /** No new name takes the bookmarks out of it. */
+    static void renameFolder(String old, String name) {
+        ask(163, old, name);
+    }
+
+    static void deleteFolder(String name) {
+        ask(164, name);
+    }
+
+    static String exportBookmarks() {
+        return one(165);
+    }
+
+    /** How many are new, were known, and are no websites. Takes a moment. */
+    static String[] importBookmarks(String file) {
+        return ask(166, file);
+    }
+
+    // Statistics
+
+    static void setZone(int seconds) {
+        ask(170, "" + seconds);
+    }
+
+    /** Pages today, in seven days and in all; the same for blocked requests; downloads, their bytes, and since when. */
+    static long[] numbers() {
+        String[] a = ask(171);
+        long[] numbers = new long[9];
+        for (int i = 0; i < Math.min(numbers.length, a.length); i++) numbers[i] = number(a[i]);
+        return numbers;
+    }
+
+    /** Site and number of its pages, one after the other. */
+    static String[] topSites() {
+        return ask(172);
+    }
+
+    static void resetNumbers() {
+        ask(173);
+    }
+
+    /** 1 if it is encrypted, host and port of an address. */
+    static String[] serverOf(String url) {
+        return ask(175, url);
+    }
+
+    // Customization and resets
+
+    static String exportCustom() {
+        return one(180);
+    }
+
+    /** Settings, themes, engines, rules, exceptions in them, what is left out, where searches go, and the sites. */
+    static String[] lookAtCustom(String file) {
+        return ask(181, file);
+    }
+
+    static String[] importCustom(String file) {
+        return ask(182, file);
+    }
+
+    static void resetSettings() {
+        ask(190);
+    }
+
+    static List<Load> loadsSince(long since) {
+        List<String> ids = java.util.Arrays.asList(ask(191, "" + since));
+        List<Load> loads = new ArrayList<>();
+        for (Load load : loads()) if (ids.contains("" + load.id)) loads.add(load);
+        return loads;
+    }
+
     static void bookmark(String url, String title) {
         ask(18, url, title);
     }

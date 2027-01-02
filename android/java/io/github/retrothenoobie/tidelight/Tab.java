@@ -33,6 +33,8 @@ final class Tab {
     /** Title and text of what went wrong, or null. Then maybe a name for a button, and the address it opens. */
     String[] failure;
     String failedUrl;
+    /** Whether looking at the connection may tell why it failed. */
+    boolean checkable;
 
     Tab(Core.TabInfo info) {
         id = info.id;

@@ -37,6 +37,8 @@ final class Panels {
     final TimeMachine machine;
     final TabsPanel tabs;
     final Looks looks;
+    final Marks marks;
+    final YourData data;
     private final StartPage startPage;
 
     Panels(BrowserActivity browser) {
@@ -46,6 +48,8 @@ final class Panels {
         this.machine = new TimeMachine(browser, this);
         this.tabs = new TabsPanel(browser, this);
         this.looks = new Looks(browser, this);
+        this.marks = new Marks(browser, this);
+        this.data = new YourData(browser, this);
         this.startPage = new StartPage(browser);
     }
 
@@ -190,7 +194,7 @@ final class Panels {
             entry(sheet, R.drawable.ic_close, "Close all private tabs", browser::closeAll);
         } else {
             entry(sheet, R.drawable.ic_moon, "New private tab", this::openPrivate);
-            entry(sheet, R.drawable.ic_star, "Bookmarks", () -> browser.open(bookmarks()));
+            entry(sheet, R.drawable.ic_star, "Bookmarks", () -> browser.open(marks.view()));
             entry(sheet, R.drawable.ic_clock, "History", () -> browser.open(history()));
             if (TimeMachine.isOn()) entry(sheet, R.drawable.ic_layers, "Time Machine", () -> browser.open(machine.home()));
         }
@@ -252,31 +256,7 @@ final class Panels {
         else browser.say("Private tabs need Android 9 or newer");
     }
 
-    // Bookmarks and history
-
-    private View bookmarks() {
-        LinearLayout page = page("Bookmarks");
-        List<Core.Page> marks = Core.bookmarks();
-        if (marks.isEmpty()) page.addView(note("Nothing here yet. Open a site, then tap Menu and Bookmark."));
-        LinearLayout list = ui.column();
-        for (Core.Page mark : marks) {
-            LinearLayout row = ui.site(R.drawable.ic_star, mark.url, mark.title, mark.url, () -> browser.load(mark.url));
-            row.setPadding(ui.dp(18), ui.dp(7), ui.dp(4), ui.dp(7));
-            row.setOnLongClickListener(v -> {
-                rename(mark);
-                return true;
-            });
-            row.addView(ui.button(R.drawable.ic_close, "Remove " + mark.title, () -> {
-                Core.removeBookmark(mark.url);
-                App.saveSoon();
-                browser.replace(bookmarks());
-            }), ui.dp(48), ui.dp(48));
-            list.addView(row);
-        }
-        if (!marks.isEmpty()) list.addView(note("Hold a bookmark to rename it."));
-        page.addView(ui.scroll(list), fill());
-        return page;
-    }
+    // History
 
     interface Save {
         /** False when something is missing, and the form stays. */
@@ -300,24 +280,6 @@ final class Panels {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             if (save.now()) dialog.dismiss();
         });
-    }
-
-    private void rename(Core.Page mark) {
-        EditText name = ui.field("Name");
-        name.setText(mark.title);
-        LinearLayout around = ui.column();
-        around.setPadding(ui.dp(18), ui.dp(10), ui.dp(18), 0);
-        around.addView(name, Ui.wide(ui.dp(48)));
-        new AlertDialog.Builder(browser)
-                .setTitle("Rename bookmark")
-                .setView(around)
-                .setPositiveButton("Save", (d, which) -> {
-                    Core.bookmark(mark.url, name.getText().toString());
-                    App.saveSoon();
-                    browser.replace(bookmarks());
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
     }
 
     private View history() {
