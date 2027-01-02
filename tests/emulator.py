@@ -252,8 +252,10 @@ def wait_title(text):
 
 
 def close_panels():
-    for _ in range(6):
-        if find('Menu', screen()):
+    """The page under a panel stays in the list of Android, so the sign is that nothing has a button to close it."""
+    for _ in range(8):
+        names = [i[1] for i in screen()]
+        if 'Menu' in names and not {'Close', 'Close menu'} & set(names):
             return
         back()
     raise AssertionError('The page does not come back')
@@ -789,8 +791,10 @@ def tabs(apk):
     fresh(apk)
 
     step('completes addresses, and searches with an own engine')
-    close_panels()
-    tap_at(find('Address: ', screen()))
+    visit('/one', 'High tide at noon')
+    visit('/two', 'The light is on')
+    time.sleep(1)
+    tap('Address: ')
     wait('Clear text')
     shell('input text 10.0')
     wait(SITE[7:])
