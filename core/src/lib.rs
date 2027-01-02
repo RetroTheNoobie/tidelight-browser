@@ -13,6 +13,7 @@ mod sha256;
 mod store;
 mod themes;
 mod timemachine;
+mod vault;
 mod wire;
 
 use std::panic::catch_unwind;
@@ -25,10 +26,13 @@ use jni_sys::{jbyte, jbyteArray, jclass, jint, JNIEnv};
 use address::{Link, Target, ENGINES};
 use browser::{flag, Browser};
 use filters::Filters;
+use vault::Vault;
 use timemachine::{Machine, Saved};
 
 /// The public lists, apart from the browser: making them takes a moment, and asking them is done on many threads.
 static FILTERS: Mutex<Option<Arc<Filters>>> = Mutex::new(None);
+/// The entries of the vault while it is open.
+static VAULT: Mutex<Option<Vault>> = Mutex::new(None);
 static BROWSER: Mutex<Option<Browser>> = Mutex::new(None);
 /// Held while files are written, so that an older state never lands on a newer one.
 static WRITING: Mutex<()> = Mutex::new(());
@@ -100,6 +104,63 @@ fn time_machine(op: i32, args: &[String]) -> Vec<String> {
 }
 
 /// The numbers are the same as in `Core.java`.
+/// Operations of the vault. None of them works while it is closed, except for opening it.
+fn vault(op: i32, args: &[String]) -> Vec<String> {
+    let text = |i: usize| args.get(i).map_or("", String::as_str);
+    let number = |i: usize| text(i).parse::<u64>().unwrap_or(0);
+    let mut guard = lock(&VAULT);
+    match op {
+        // What the platform decrypted, or nothing for a new vault. Private tabs don't get it.
+        200 => {
+            if lock(&BROWSER).as_ref().is_none_or(Browser::is_private) {
+                return vec!["0".into()];
+            }
+            *guard = Vault::read(text(0));
+            return vec![flag(guard.is_some()).into()];
+        }
+        202 => {
+            *guard = None;
+            return Vec::new();
+        }
+        // Without secrets: the script `look` or `read` for a page, and the origin that a page has for the vault.
+        211 => return vault::script(text(0), text(1), &[]).into_iter().collect(),
+        214 => return vault::origin(text(0)).into_iter().collect(),
+        _ => {}
+    }
+    let Some(v) = guard.as_mut() else { return Vec::new() };
+    match op {
+        // What has to be encrypted and written.
+        201 => vec![v.write()],
+        203 => vec!["1".into()],
+        // id, title, and a second line without secrets
+        204 => v.list(text(0), text(1)).into_iter().flat_map(|e| [e.id.to_string(), e.title.clone(), e.detail()]).collect(),
+        // kind, title, fields
+        205 => v.get(number(0)).map_or(Vec::new(), |e| {
+            [vault::KINDS[e.kind].to_string(), e.title.clone()].into_iter().chain(e.fields.iter().cloned()).collect()
+        }),
+        // id or 0, kind, title, fields. Gives the id, or `!` and what is wrong.
+        206 => {
+            let fields: Vec<&str> = args.iter().skip(3).map(String::as_str).collect();
+            vec![v.set(number(0), text(1), text(2), &fields).map_or_else(|wrong| format!("!{wrong}"), |id| id.to_string())]
+        }
+        207 => {
+            v.remove(number(0));
+            Vec::new()
+        }
+        208 => v.logins(text(0)).into_iter().flat_map(|e| [e.id.to_string(), e.title.clone(), e.detail()]).collect(),
+        // page, user, password: `new`, `update` or nothing, and the id of the known one
+        209 => {
+            let (what, id) = v.compare(text(0), text(1), text(2));
+            vec![what.into(), id.to_string()]
+        }
+        // The script that fills entry 0 into page 1
+        210 => v.fill(number(0), text(1)).into_iter().collect(),
+        212 => vec![v.to_csv()],
+        213 => v.from_csv(text(0)).map_or(Vec::new(), |(new, known, bad)| vec![new.to_string(), known.to_string(), bad.to_string()]),
+        _ => Vec::new(),
+    }
+}
+
 fn run(op: i32, args: &[String]) -> Vec<String> {
     let text = |i: usize| args.get(i).map_or("", String::as_str);
     let number = |i: usize| text(i).parse::<u64>().unwrap_or(0);
@@ -173,6 +234,10 @@ fn run(op: i32, args: &[String]) -> Vec<String> {
         47 => return vec![scripts::NAMES.into()],
         60..=75 => return time_machine(op, args),
         _ => {}
+    }
+
+    if (200..220).contains(&op) {
+        return vault(op, args);
     }
 
     let mut guard = lock(&BROWSER);

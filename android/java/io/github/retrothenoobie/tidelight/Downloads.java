@@ -85,7 +85,7 @@ final class Downloads {
         dialog = asking.show();
     }
 
-    private void allowStorage(Runnable then) {
+    void allowStorage(Runnable then) {
         if (Build.VERSION.SDK_INT >= 29) {
             then.run();
             return;

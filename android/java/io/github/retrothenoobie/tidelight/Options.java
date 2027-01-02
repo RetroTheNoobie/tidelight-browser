@@ -78,6 +78,7 @@ final class Options {
                         browser.applySettings();
                     }));
         }
+        list.addView(ui.row(R.drawable.ic_key, t("Vault"), t(Vault.exists() ? "Passwords, cards, addresses and texts" : "Off"), panels.vault::openHome));
         list.addView(ui.row(R.drawable.ic_clock, "Clear history", null, () -> panels.clearHistory(() -> {})));
         list.addView(ui.row(R.drawable.ic_close, "Delete cookies and site data", "Signs you out of websites", this::deleteSiteData));
         list.addView(ui.row(R.drawable.ic_layers, "Time Machine", TimeMachine.isOn() ? "On" : "Off", () -> browser.open(panels.machine.home())));

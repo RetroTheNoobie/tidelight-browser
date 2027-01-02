@@ -207,8 +207,8 @@ final class TabsPanel {
         String title = tab.name();
         String note = host.isEmpty() ? null : tab.web == null ? host + " · " + t("asleep") : host;
         LinearLayout row = ui.row(0, title, note, null);
-        row.setMinimumHeight(ui.dp(pictures ? 44 : 62));
-        row.setPadding(ui.dp(pictures ? 10 : 16), ui.dp(pictures ? 2 : 6), ui.dp(pictures ? 0 : 4), ui.dp(pictures ? 2 : 6));
+        row.setMinimumHeight(ui.dp(pictures ? 50 : 62));
+        row.setPadding(ui.dp(pictures ? 12 : 16), ui.dp(pictures ? 7 : 6), ui.dp(pictures ? 0 : 4), ui.dp(pictures ? 2 : 6));
         Bitmap icon = Pictures.icon(tab.url);
         if (icon != null) {
             ImageView image = new ImageView(browser);

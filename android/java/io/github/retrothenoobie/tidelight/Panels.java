@@ -1,5 +1,7 @@
 package io.github.retrothenoobie.tidelight;
 
+import static io.github.retrothenoobie.tidelight.Words.t;
+
 import android.app.AlertDialog;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -37,6 +39,7 @@ final class Panels {
     final TimeMachine machine;
     final TabsPanel tabs;
     final Looks looks;
+    final VaultPanel vault;
     private final StartPage startPage;
 
     Panels(BrowserActivity browser) {
@@ -46,6 +49,7 @@ final class Panels {
         this.machine = new TimeMachine(browser, this);
         this.tabs = new TabsPanel(browser, this);
         this.looks = new Looks(browser, this);
+        this.vault = new VaultPanel(browser, this);
         this.startPage = new StartPage(browser);
     }
 
@@ -195,6 +199,7 @@ final class Panels {
             if (TimeMachine.isOn()) entry(sheet, R.drawable.ic_layers, "Time Machine", () -> browser.open(machine.home()));
         }
         entry(sheet, R.drawable.ic_download, "Downloads", browser.downloads::open);
+        if (!App.isPrivate && site && Vault.exists()) entry(sheet, R.drawable.ic_key, t("Fill in"), () -> vault.openFor(tab));
         if (site) {
             sheet.addView(ui.toggle(R.drawable.ic_desktop, "Desktop site", null, tab.desktop, on -> {
                 browser.closePanels();
@@ -284,6 +289,22 @@ final class Panels {
     }
 
     /** A small window with some fields. */
+    /** For fields that do something at each change. */
+    static TextWatcher changed(Runnable then) {
+        return new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                then.run();
+            }
+        };
+    }
+
     void form(String title, EditText[] fields, Save save) {
         LinearLayout around = ui.column();
         around.setPadding(ui.dp(18), ui.dp(10), ui.dp(18), 0);
@@ -429,7 +450,8 @@ final class Panels {
                 + "so please don't report Tidelight problems to them."));
         list.addView(ui.row(R.drawable.ic_globe, "Gunwale's page", GUNWALE, () -> open(GUNWALE)));
         list.addView(note("From Gunwale: the way typed text is told apart from addresses, the built-in list of ad and tracker hosts, "
-                + "the choice of public lists, and the script against ads in YouTube videos, all changed."));
+                + "the choice of public lists, the script against ads in YouTube videos, the rules for what Time Machine never keeps, "
+                + "and the list of tracking parts in links, all changed."));
 
         list.addView(ui.section("License of Gunwale"));
         list.addView(legal("gunwale-license.txt"));

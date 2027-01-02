@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ET
 APP = 'io.github.retrothenoobie.tidelight'
 SITE = 'http://10.0.2.2:8765'
 SHOTS = 'dist/shots'
+SCREEN = 640  # its height; the emulator of the tests is a small phone
 FILE = b'tide table\n' * 500
 BIG = bytes(range(256)) * 4 * 12 * 1024  # 12 MB
 ranges = []
@@ -53,8 +54,14 @@ PAGES = {
     '/probe': page('Probe page', '<p>Looking<script>document.title="Cores "+navigator.hardwareConcurrency+" gpc "+navigator.globalPrivacyControl'
                    '+" motion "+(typeof DeviceMotionEvent)</script>'),
     '/links': page('Links page', '<p><a href="/two?utm_source=tide&a=1">Follow the tide</a>'),
+    '/login': page('Login page', '<form action="/in"><input name=mail type=email placeholder=Mail><p><input name=pw type=password placeholder=Word>'
+                   '<p><button>Go in</button></form><script>setInterval(()=>{let p=document.querySelector("[name=pw]").value;'
+                   'document.title="Login has "+(p?p.length:"nothing")},300)</script>'),
+    '/leaky': page('Leaky page', '<form action="http://10.0.2.2:8765/in"><input name=mail><p><input name=pw type=password></form>'
+                   '<script>setInterval(()=>document.title="Leaky has "+(document.querySelector("[name=pw]").value||"nothing"),300)</script>'),
+    '/in': page('Inside page', '<p>Signed in.'),
     '/files': page('Files page', '<p><a href="/tides.bin">Get the file</a><p><a href="/moved">Get the big one</a><p><a href="/gone.bin">Get the lost one</a>'
-                  '<p><a href="#" onclick="var a=document.createElement(\'a\');a.href=URL.createObjectURL(new Blob([\'made here\'],{type:\'text/plain\'}));'
+                  '<p><a href="#" onclick="var a=document.createElement(\'a\');a.href=window.URL.createObjectURL(new Blob([\'made here\'],{type:\'text/plain\'}));'
                   'a.download=\'made.txt\';document.body.appendChild(a);a.click();return false">Get the made one</a>'),
     '/secret': page('Secretpage', '<script>document.cookie="secretmark=1;max-age=99999";localStorage.secretmark="secretmark"</script>'),
 }
@@ -230,13 +237,26 @@ def type_address(text):
 
 
 def visit(path, title):
-    type_address(SITE + path)
+    type_address(path if '://' in path else SITE + path)
     wait(title)
 
 
 def menu(entry):
     tap('Menu')
     tap(entry)
+
+
+def settings(entry):
+    """Opens an entry of the settings by its whole name, as headings may hold the same word."""
+    menu('Settings')
+    for _ in range(9):
+        items = [i for i in screen() if i[0] == entry and i[4] < SCREEN - 20]
+        if items:
+            time.sleep(0.5)
+            tap_at(([i for i in screen() if i[0] == entry] or items)[0])
+            return
+        swipe_up()
+    raise AssertionError(entry + ' is not in the settings')
 
 
 def swipe_up():
@@ -253,11 +273,18 @@ def wait_title(text):
 
 def close_panels():
     """The page under a panel stays in the list of Android, so the sign is that nothing has a button to close it."""
-    for _ in range(8):
-        names = [i[1] for i in screen()]
-        if 'Menu' in names and not {'Close', 'Close menu'} & set(names):
+    for _ in range(10):
+        items = screen()
+        names = {i[1] for i in items}
+        if 'Close' in names:
+            # Not with Back: when the list is late, that would leave the app.
+            tap_at([i for i in items if i[1] == 'Close'][-1])
+        elif 'Menu' in names and 'Close menu' not in names:
             return
-        back()
+        elif not find('Tidelight', items) and APP not in shell('dumpsys activity activities | grep -m1 ResumedActivity'):
+            start()
+        else:
+            back()
     raise AssertionError('The page does not come back')
 
 
@@ -269,7 +296,8 @@ def toast_or(text):
 
 def scroll_to(what, up=False):
     for _ in range(8):
-        if find(what, screen()):
+        found = find(what, screen())
+        if found and found[4] < SCREEN - 20:
             return
         swipe_down() if up else swipe_up()
     raise AssertionError(what + ' is nowhere in the list')
@@ -550,7 +578,6 @@ def basics(apk):
 
     visit('/two', 'The light is on')
     menu('Settings')
-    wait('Ad and tracker blocking')
 
     step('changes the theme and keeps the tabs')
     tap('Theme')
@@ -561,14 +588,16 @@ def basics(apk):
     shot('settings-dark')
 
     step('shows the credit and the licenses')
-    for _ in range(4):
+    for _ in range(9):
         if find('About & licenses', screen()):
             break
         swipe_up()
     tap('About & licenses')
     wait('unofficial, separate project')
+    assert find('https://github.com/Hansolox80/gunwale', screen())
+    scroll_to('License of Gunwale')
+    swipe_up()
     items = screen()
-    assert find('https://github.com/Hansolox80/gunwale', items)
     assert find('Copyright (c) 2026 The Gunwale Contributors', items) and find('THE SOFTWARE IS PROVIDED', items)
     shot('about')
     tap('Close')
@@ -636,7 +665,7 @@ def protection(apk):
     tap('Menu')
     wait('Nothing blocked on this page')
     tap('Settings')
-    wait('Ad and tracker blocking')
+    scroll_to('Ad and tracker blocking')
     shot('settings')
 
     step('has the public lists, and says which one did not come')
@@ -695,8 +724,7 @@ def protection(apk):
     tap('Follow the tide')
     wait('The light is on')
     assert requests[-1][1] != '/two?utm_source=tide&a=1' and any(r[1] == '/two?a=1' for r in requests[-3:]), requests[-3:]
-    menu('Settings')
-    tap('Privacy')
+    settings('Privacy')
     shot('privacy')
     tap('Strict')
     wait('Strict')
@@ -710,8 +738,7 @@ def protection(apk):
     tap('Privacy protections')
     tap('Close')
     wait_title('motion function')
-    menu('Settings')
-    tap('Privacy')
+    settings('Privacy')
     tap('Standard')
     tap('Close')
 
@@ -802,8 +829,7 @@ def tabs(apk):
     shell('input keyevent ENTER')
     time.sleep(4)
     assert requests[-1][1] in ('/', '/favicon.ico'), requests[-1]
-    menu('Settings')
-    tap('Your own search engines')
+    settings('Your own search engines')
     tap('Add a search engine')
     for field, text in (('Name', 'Tide finder'), ('Keyword', 'tf'), ('Address with', SITE + '/two?q=%')):
         tap(field)
@@ -838,11 +864,11 @@ def tabs(apk):
     wait('Group Boats')
     shot('tab-pictures')
     tap('Group Boats')
-    absent('Third page')
+    absent('Current tab: Third page')
     tap('Search tabs')
     shell('input text third')
     wait('Current tab: Third page')
-    absent('Harbour page')
+    absent('Tab: Harbour page')
     close_panels()
     tap('3 tabs open')
     tap('More for tabs')
@@ -896,8 +922,7 @@ def tabs(apk):
     absent('Opened by another')
 
     step('lets tabs sleep, but none with typed text')
-    menu('Settings')
-    tap('Tabs and energy')
+    settings('Tabs and energy')
     tap('Most pages awake at once')
     tap('1, the lightest')
     shot('energy')
@@ -916,8 +941,7 @@ def tabs(apk):
     tap('Tab: Typing page')
     wait('secretnote')
     assert sum(r[1] == '/typed' for r in requests) == before, 'the page with typed text was loaded again'
-    menu('Settings')
-    tap('Tabs and energy')
+    settings('Tabs and energy')
     scroll_to('Save energy')
     tap('Save energy')
     tap('Always')
@@ -1032,8 +1056,7 @@ def looks(apk):
     fresh(apk)
     step('changes theme and accent, and keeps the page')
     visit('/two', 'The light is on')
-    menu('Settings')
-    tap('Looks')
+    settings('Looks')
     shot('looks')
     tap('Light theme')
     shot('themes')
@@ -1047,8 +1070,7 @@ def looks(apk):
     wait('The light is on')
 
     step('makes a theme, and warns about colors that are hard to read')
-    menu('Settings')
-    tap('Looks')
+    settings('Looks')
     tap('Light theme')
     scroll_to('Make a theme')
     tap('Make a theme')
@@ -1068,8 +1090,7 @@ def looks(apk):
 
     step('has a start page with clock, notes and sites')
     menu('Bookmark')
-    menu('Settings')
-    tap('Looks')
+    settings('Looks')
     scroll_to('Layout')
     tap('Layout')
     tap('Board')
@@ -1092,8 +1113,7 @@ def looks(apk):
     wait('The light is on')
 
     step('moves the bar and changes its buttons')
-    menu('Settings')
-    tap('Looks')
+    settings('Looks')
     scroll_to('Button: New tab')
     tap('Button: New tab')
     scroll_to('Place', up=True)
@@ -1135,20 +1155,198 @@ def looks(apk):
     shell('input keyevent ' + 'DEL ' * 40)
     confirm('Save')
     close_panels()
-    menu('Settings')
-    tap('Theme')
+    settings('Theme')
     tap('Dark')
     wait('The light is on')
     time.sleep(2)
     assert light_pixel(), 'websites are dark although nobody asked'
-    menu('Settings')
-    tap('Looks')
+    settings('Looks')
     scroll_to('Dark colors on websites')
     tap('Dark colors on websites')
     close_panels()
     time.sleep(3)
     shot('dark-website')
     assert not light_pixel(), 'the website stays light'
+
+
+def unlock():
+    """The screen lock of the emulator, which the vault asks for."""
+    for _ in range(20):
+        if 'ConfirmDeviceCredential' in shell('dumpsys activity activities | grep ResumedActivity') or \
+                'ConfirmLock' in shell('dumpsys activity activities | grep ResumedActivity'):
+            break
+        time.sleep(0.5)
+    else:
+        raise AssertionError('The vault opened without asking for the screen lock')
+    time.sleep(1)
+    shell('input text 1234')
+    shell('input keyevent ENTER')
+    time.sleep(2)
+
+
+def type_into(name, text):
+    tap_at([i for i in screen() if i[2] == 'android.widget.EditText' and name in (i[0], i[1])][0])
+    time.sleep(0.5)
+    shell("input text '%s'" % text)
+    back() if 'mInputShown=true' in shell('dumpsys input_method | grep mInputShown') else None
+
+
+def vault(apk):
+    # On the phone itself http counts as safe, and the test server has no certificate that a phone would accept.
+    adb('reverse', 'tcp:8765', 'tcp:8765')
+    fresh(apk)
+    shell('locksettings set-pin 1234')
+    local = 'http://localhost:8765'
+    try:
+        step('makes a vault behind the screen lock')
+        visit('/two', 'The light is on')
+        settings('Vault')
+        wait('Make a vault?')
+        confirm('Make it')
+        unlock()
+        wait('Passwords')
+        tap('Passwords')
+        tap('Add')
+        type_into('Site address', local + '/login')
+        type_into('User name', 'sailor')
+        type_into('Password', 'Tide-4711')
+        tap('Save')
+        wait('sailor')
+
+        step('refuses a password for a site without encryption')
+        tap('Add')
+        type_into('Site address', 'http://shop.example')
+        type_into('Password', 'x')
+        tap('Save')
+        time.sleep(1)
+        assert find('Site address', screen()) or find('http://shop.example', screen()), 'it was saved'
+        close_panels()
+
+        step('fills in only on the same origin')
+        visit(local + '/login', 'Login page')
+        wait_title('Login has nothing')
+        tap('Fill in')
+        tap('sailor')
+        wait_title('Login has 9')
+        tap('Go in')
+        wait('Signed in')
+        time.sleep(3)
+        absent('Save this password?')
+        visit('/login', 'Login page')
+        wait_title('Login has nothing')
+        absent('Fill in')
+        menu('Fill in')
+        wait('not encrypted')
+        absent('sailor')
+        close_panels()
+        visit(local + '/leaky', 'Leaky page')
+        tap('Fill in')
+        tap('sailor')
+        time.sleep(2)
+        wait_title('Leaky has nothing')
+
+        step('offers to save a new password')
+        visit(local + '/login', 'Login page')
+        fields = [i for i in screen() if i[2] == 'android.widget.EditText']
+        tap_at(fields[0])
+        shell('input text newcomer')
+        shell('input keyevent TAB')
+        shell('input text Reef-22')
+        time.sleep(4)
+        shell('input keyevent ENTER')
+        wait('Save this password?')
+        confirm('Save')
+        time.sleep(1)
+        settings('Vault')
+        tap('Passwords')
+        wait('newcomer')
+
+        step('shows, changes and deletes an entry')
+        tap('newcomer')
+        absent('Reef-22')
+        tap('Show')
+        wait('Reef-22')
+        scroll_to('Delete')
+        tap('Delete')
+        confirm('Delete')
+        wait('sailor')
+        absent('newcomer')
+
+        step('keeps a card, and has no place for its security code')
+        back()
+        tap('Cards')
+        tap('Add')
+        wait('The security code on the card is not kept')
+        type_into('Card number', '4242424242424242')
+        type_into('Month it ends', '7')
+        type_into('Year it ends', '31')
+        tap('Save')
+        wait('4242')
+        close_panels()
+
+        step('closes, and asks again')
+        settings('Vault')
+        scroll_to('Close the vault now')
+        tap('Close the vault now')
+        absent('Passwords')
+        time.sleep(16)
+        settings('Vault')
+        unlock()
+        tap('Passwords')
+        wait('sailor')
+        shell('input keyevent HOME')
+        time.sleep(65)
+        start()
+        time.sleep(2)
+        absent('sailor')
+        shell('am force-stop ' + APP)
+        start()
+        time.sleep(16)
+        settings('Vault')
+        unlock()
+        tap('Passwords')
+        wait('sailor')
+        close_panels()
+
+        step('is not in private tabs')
+        menu('New private tab')
+        visit(local + '/login', 'Login page')
+        time.sleep(3)
+        absent('Fill in')
+        tap('Menu')
+        wait('Close all private tabs')
+        absent('Fill in')
+        tap('Close all private tabs')
+
+        step('exports and imports passwords')
+        settings('Vault')
+        scroll_to('Export passwords')
+        tap('Export passwords')
+        confirm('Export')
+        unlock()
+        time.sleep(2)
+        text = shell('cat /sdcard/Download/tidelight-passwords.csv')
+        assert 'sailor' in text and 'Tide-4711' in text and '4242' not in text, 'the file is wrong'
+
+        step('says honestly when the key is gone')
+        close_panels()
+        shell('am force-stop ' + APP)
+        shell('locksettings clear --old 1234')
+        shell('locksettings set-pin 1234')
+        start()
+        settings('Vault')
+        time.sleep(1)
+        if not find('The vault does not open', screen()):
+            unlock()
+        wait('The vault does not open')
+        shot('vault-lost')
+        confirm('Delete the vault')
+        confirm('Delete everything in it')
+        time.sleep(1)
+        settings('Vault')
+        wait('Make a vault?')
+    finally:
+        shell('locksettings clear --old 1234')
 
 
 def upgrade(apk):
@@ -1162,12 +1360,10 @@ def upgrade(apk):
     time.sleep(1)
     menu('New tab')
     visit('/two', 'The light is on')
-    menu('Settings')
-    tap('Theme')
+    settings('Theme')
     tap('Dark')
     wait('The light is on')
-    menu('Settings')
-    tap('Search engine')
+    settings('Search engine')
     tap('Bing')
     time.sleep(2)
     close_panels()
@@ -1197,7 +1393,7 @@ def upgrade(apk):
     shot('upgraded-settings')
 
 
-PARTS = {'basics': basics, 'protection': protection, 'keeping': keeping, 'tabs': tabs, 'downloads': downloads, 'looks': looks, 'upgrade': upgrade}
+PARTS = {'basics': basics, 'protection': protection, 'keeping': keeping, 'tabs': tabs, 'downloads': downloads, 'looks': looks, 'vault': vault, 'upgrade': upgrade}
 
 
 def crashes():

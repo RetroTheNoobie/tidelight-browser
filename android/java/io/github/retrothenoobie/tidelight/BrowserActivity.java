@@ -72,6 +72,8 @@ public class BrowserActivity extends Activity {
     private LinearLayout sides;
     private FrameLayout barPlace;
     private static final int PICK = 77;
+    static final int UNLOCK = 78;
+    private ImageView keyButton;
     private Picked picked;
     private int side;
     /** The other page of the split view, or null. */
@@ -163,11 +165,28 @@ public class BrowserActivity extends Activity {
         if (tab != null && tab.web != null) tab.web.onResume();
         if (beside != null && beside.web != null) beside.web.onResume();
         tick();
+        if (!App.isPrivate) {
+            Vault.closed = this::hideVault;
+            if (Vault.isOpen()) Vault.used();
+            panels.vault.watch();
+        }
+    }
+
+    /** The vault closed: nothing of it stays on the screen. */
+    private void hideVault() {
+        for (View panel : openPanels) {
+            if (panel.getTag(R.id.vault) != null) {
+                closePanels();
+                return;
+            }
+        }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        panels.vault.rest();
+        if (!App.isPrivate) Vault.left();
         front = null;
         if (tab != null && tab.web != null) tab.web.onPause();
         if (beside != null && beside.web != null) beside.web.onPause();
@@ -256,6 +275,7 @@ public class BrowserActivity extends Activity {
 
         panelHolder = new FrameLayout(this);
         panelHolder.setVisibility(View.GONE);
+        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         screen = new FrameLayout(this);
         screen.setBackgroundColor(ui.back);
         screen.addView(window, Ui.FILL, Ui.FILL);
@@ -273,6 +293,11 @@ public class BrowserActivity extends Activity {
     /** Draws the start page anew after something about it changed. */
     void freshStart() {
         panels.fillStart(emptyView);
+    }
+
+    /** Whether the page has something that the vault could fill in. */
+    void showKey(boolean on) {
+        keyButton.setVisibility(on ? View.VISIBLE : View.GONE);
     }
 
     private void goHome() {
@@ -331,6 +356,9 @@ public class BrowserActivity extends Activity {
         site.addView(siteWarning);
         pill.addView(site, Ui.rest(Ui.WRAP));
         pill.setId(R.id.address);
+        keyButton = ui.button(R.drawable.ic_key, t("Fill in"), () -> panels.vault.openFor(tab));
+        keyButton.setVisibility(panels.vault.found.isEmpty() ? View.GONE : View.VISIBLE);
+        pill.addView(keyButton, ui.dp(40), ui.dp(46));
         reloadButton = ui.button(R.drawable.ic_reload, "Reload", this::reloadOrStop);
         pill.addView(reloadButton, ui.dp(46), ui.dp(46));
         pill.setOnClickListener(v -> openAddress());
@@ -1059,6 +1087,10 @@ public class BrowserActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == UNLOCK) {
+            panels.vault.answered(result == RESULT_OK);
+            return;
+        }
         if (request == PICK && picked != null) {
             Picked then = picked;
             picked = null;
