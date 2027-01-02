@@ -52,6 +52,8 @@ final class Options {
                 }, this::settings);
         list.addView(ui.row(R.drawable.ic_globe, "Make Tidelight your main browser", "Links from other apps open here", this::openDefaultApps));
 
+        list.addView(ui.row(R.drawable.ic_moon, "Tabs and energy", Energy.saves() ? "Saving energy now" : null, () -> browser.open(energy())));
+
         list.addView(ui.section("Privacy and safety"));
         int size = 0;
         for (Core.BlockList each : Core.lists()) if (each.used) size++;
@@ -139,6 +141,22 @@ final class Options {
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
+    }
+
+    private View energy() {
+        LinearLayout page = panels.page("Tabs and energy");
+        LinearLayout list = ui.column();
+        choice(list, R.drawable.ic_moon, "Let tabs sleep", "sleep", "30", new String[] {"5", "After 5 minutes", "10", "After 10 minutes",
+            "15", "After 15 minutes", "30", "After 30 minutes", "60", "After an hour", "0", "Not by time"}, () -> {}, this::energy);
+        choice(list, R.drawable.ic_layers, "Most pages awake at once", "awake", "3", new String[] {"1", "1, the lightest", "2", "2", "3", "3", "5", "5",
+            "10", "10, for phones with much memory"}, () -> {}, this::energy);
+        list.addView(panels.note("A sleeping tab loads again when you open it. Tabs with typed text stay awake."));
+        choice(list, R.drawable.ic_bolt, "Save energy", "energy", "phone", new String[] {"phone", "When the phone saves energy", "always", "Always",
+            "never", "Never"}, () -> {}, this::energy);
+        list.addView(panels.note("Then only one page stays awake, tabs sleep after 5 minutes, and nothing is loaded ahead."));
+        setting(list, "Load links ahead when you touch them", "Pages of the same site open a little faster and use more data", "preload", false, browser::applyScripts);
+        page.addView(ui.scroll(list), Panels.fill());
+        return page;
     }
 
     // Search engines
@@ -249,8 +267,29 @@ final class Options {
             Core.setPrivacyOff(url, !on);
             siteChanged();
         }));
+        String[] sizes = {"", "As everywhere", "70", "Tiny", "85", "Small", "100", "Normal", "115", "Large", "130", "Larger", "150", "Largest", "200", "Double"};
+        siteChoice(list, R.drawable.ic_info, "Text size", url, "zoom", sizes, tab, browser::applySettings);
         page.addView(ui.scroll(list), Panels.fill());
         return page;
+    }
+
+    private void siteChoice(LinearLayout list, int icon, String title, String url, String key, String[] values, Tab tab, Runnable then) {
+        String now = Core.siteValue(url, key);
+        String[] names = new String[values.length / 2];
+        int chosen = 0;
+        for (int i = 0; i < names.length; i++) {
+            names[i] = values[2 * i + 1];
+            if (values[2 * i].equals(now)) chosen = i;
+        }
+        int marked = chosen;
+        list.addView(ui.row(icon, title, names[marked], () -> new AlertDialog.Builder(browser).setTitle(title)
+                .setSingleChoiceItems(names, marked, (dialog, which) -> {
+                    dialog.dismiss();
+                    Core.setSiteValue(url, key, values[2 * which]);
+                    App.saveSoon();
+                    browser.replace(site(tab));
+                    then.run();
+                }).setNegativeButton("Cancel", null).show()));
     }
 
     private void siteChanged() {

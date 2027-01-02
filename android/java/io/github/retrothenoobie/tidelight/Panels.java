@@ -35,12 +35,14 @@ final class Panels {
     private final Ui ui;
     final Options options;
     final TimeMachine machine;
+    final TabsPanel tabs;
 
     Panels(BrowserActivity browser) {
         this.browser = browser;
         this.ui = browser.ui;
         this.options = new Options(browser, this);
         this.machine = new TimeMachine(browser, this);
+        this.tabs = new TabsPanel(browser, this);
     }
 
     /** A page of our own with a title. Its content goes below. */
@@ -90,7 +92,7 @@ final class Panels {
         start.addView(ui.section("Bookmarks"));
         for (int i = 0; i < Math.min(8, marks.size()); i++) {
             Core.Page mark = marks.get(i);
-            start.addView(ui.row(R.drawable.ic_star, mark.title, Core.describe(mark.url)[1], () -> browser.load(mark.url)));
+            start.addView(ui.site(R.drawable.ic_star, mark.url, mark.title, Core.describe(mark.url)[1], () -> browser.load(mark.url)));
         }
     }
 
@@ -152,7 +154,7 @@ final class Panels {
                 // The best one is nearest to the keyboard.
                 Collections.reverse(pages);
                 for (Core.Page each : pages) {
-                    found.addView(ui.row(each.bookmark ? R.drawable.ic_star : R.drawable.ic_clock, each.title, each.url, () -> browser.load(each.url)));
+                    found.addView(ui.site(each.bookmark ? R.drawable.ic_star : R.drawable.ic_clock, each.url, each.title, each.url, () -> browser.load(each.url)));
                 }
                 // Not fullScroll, which takes the focus away from the field.
                 scroll.post(() -> scroll.scrollTo(0, found.getHeight()));
@@ -262,65 +264,9 @@ final class Panels {
         bar.addView(item, Ui.rest(Ui.FILL));
     }
 
-    private void openPrivate() {
+    void openPrivate() {
         if (App.HAS_PRIVATE) PrivateActivity.open(browser, "");
         else browser.say("Private tabs need Android 9 or newer");
-    }
-
-    // Tabs
-
-    View tabs() {
-        LinearLayout page = page(App.isPrivate ? "Private tabs" : "Tabs");
-        LinearLayout list = ui.column();
-        list.setPadding(ui.dp(12), 0, ui.dp(12), ui.dp(8));
-        ScrollView scroll = ui.scroll(list);
-        for (Core.TabInfo info : Core.tabs()) {
-            Tab tab = browser.tab(info.id);
-            if (tab == null) continue;
-            boolean here = tab == browser.current();
-            String host = Core.describe(tab.url)[1];
-            String title = !tab.title.isEmpty() ? tab.title : !host.isEmpty() ? host : tab.url.isEmpty() ? "Empty tab" : tab.url;
-            String note = host.isEmpty() ? null : tab.web == null ? host + " · asleep" : host;
-            LinearLayout card = ui.row(0, title, note, () -> {
-                browser.closePanels();
-                browser.select(tab.id);
-            });
-            card.setMinimumHeight(ui.dp(62));
-            card.setPadding(ui.dp(16), ui.dp(6), ui.dp(4), ui.dp(6));
-            android.graphics.drawable.GradientDrawable shape = ui.shape(ui.surface, 16);
-            if (here) shape.setStroke(ui.dp(2), ui.accent);
-            card.setBackground(shape);
-            card.setContentDescription((here ? "Current tab: " : "Tab: ") + title);
-            card.addView(ui.button(R.drawable.ic_close, "Close " + title, () -> {
-                browser.close(tab.id);
-                if (!browser.isFinishing()) browser.replace(tabs());
-            }), ui.dp(48), ui.dp(48));
-            LinearLayout.LayoutParams place = Ui.wide(Ui.WRAP);
-            place.bottomMargin = ui.dp(8);
-            list.addView(card, place);
-            if (here) scroll.post(() -> scroll.scrollTo(0, Math.max(0, card.getTop() - ui.dp(80))));
-        }
-        page.addView(scroll, fill());
-        LinearLayout bottom = ui.bar();
-        bottom.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(12));
-        if (!App.isPrivate) {
-            TextView other = ui.heading("Private tabs", 15);
-            other.setGravity(Gravity.CENTER);
-            other.setBackground(ui.pressable(ui.surface, 24));
-            other.setOnClickListener(v -> {
-                browser.closePanels();
-                openPrivate();
-            });
-            LinearLayout.LayoutParams place = Ui.rest(ui.dp(48));
-            place.rightMargin = ui.dp(10);
-            bottom.addView(other, place);
-        }
-        bottom.addView(ui.action(App.isPrivate ? "New private tab" : "New tab", () -> {
-            browser.closePanels();
-            browser.newTab("", 0);
-        }), Ui.rest(ui.dp(48)));
-        page.addView(bottom);
-        return page;
     }
 
     // Bookmarks and history
@@ -331,7 +277,7 @@ final class Panels {
         if (marks.isEmpty()) page.addView(note("Nothing here yet. Open a site, then tap Menu and Bookmark."));
         LinearLayout list = ui.column();
         for (Core.Page mark : marks) {
-            LinearLayout row = ui.row(R.drawable.ic_star, mark.title, mark.url, () -> browser.load(mark.url));
+            LinearLayout row = ui.site(R.drawable.ic_star, mark.url, mark.title, mark.url, () -> browser.load(mark.url));
             row.setPadding(ui.dp(18), ui.dp(7), ui.dp(4), ui.dp(7));
             row.setOnLongClickListener(v -> {
                 rename(mark);
@@ -422,7 +368,7 @@ final class Panels {
             public View getView(int at, View old, ViewGroup parent) {
                 Core.Page visit = visits.get(at);
                 CharSequence when = DateUtils.getRelativeDateTimeString(browser, visit.at * 1000, DateUtils.MINUTE_IN_MILLIS, 2 * DateUtils.DAY_IN_MILLIS, 0);
-                LinearLayout row = ui.row(R.drawable.ic_clock, visit.title, Core.describe(visit.url)[1] + " · " + when, () -> browser.load(visit.url));
+                LinearLayout row = ui.site(R.drawable.ic_clock, visit.url, visit.title, Core.describe(visit.url)[1] + " · " + when, () -> browser.load(visit.url));
                 row.setPadding(ui.dp(18), ui.dp(7), ui.dp(4), ui.dp(7));
                 row.addView(ui.button(R.drawable.ic_close, "Forget " + visit.title, () -> {
                     Core.forget(visit);
@@ -469,6 +415,7 @@ final class Panels {
                     long now = System.currentTimeMillis() / 1000;
                     Core.clearHistory(which == 0 ? now - 3600 : which == 1 ? now - 86400 : 0);
                     App.saveSoon();
+                    if (which == 2) Pictures.forgetAll();
                     browser.say("History cleared");
                     then.run();
                 })

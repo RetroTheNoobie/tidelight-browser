@@ -7,6 +7,8 @@ import android.net.http.SslError;
 import android.os.Build;
 import android.os.Message;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 import android.webkit.GeolocationPermissions;
 import android.webkit.HttpAuthHandler;
 import android.webkit.JsPromptResult;
@@ -18,6 +20,7 @@ import android.webkit.ServiceWorkerController;
 import android.webkit.SslErrorHandler;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebIconDatabase;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -41,7 +44,15 @@ final class Pages {
     @SuppressLint("SetJavaScriptEnabled")
     static WebView make(BrowserActivity browser, Tab tab) {
         watchWorkers();
-        WebView web = new WebView(browser);
+        WebView web = new WebView(browser) {
+            @Override
+            public InputConnection onCreateInputConnection(EditorInfo info) {
+                InputConnection keys = super.onCreateInputConnection(info);
+                // The person is in a field of the page. What they type must not get lost.
+                if (keys != null && info.inputType != 0) tab.typed = true;
+                return keys;
+            }
+        };
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -56,9 +67,10 @@ final class Pages {
         s.setDisplayZoomControls(false);
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
-        applySettings(web);
+        applySettings(web, tab.url);
         applyDesktop(web, tab.desktop);
         applyScripts(web, tab);
+        if (tab.muted) Engine.mute(web, true);
         if (App.isPrivate) s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         // No background of our own: pages that name no colours count on black text being readable.
         web.setWebViewClient(new Client(browser, tab));
@@ -75,9 +87,10 @@ final class Pages {
         tab.startScripts = Engine.atStart(web, Core.startScript());
     }
 
-    static void applySettings(WebView web) {
+    static void applySettings(WebView web, String url) {
+        String own = Core.siteValue(url, "zoom");
         try {
-            web.getSettings().setTextZoom(Integer.parseInt(Core.get("zoom", "100")));
+            web.getSettings().setTextZoom(Integer.parseInt(own.isEmpty() ? Core.get("zoom", "100") : own));
         } catch (NumberFormatException e) {
             web.getSettings().setTextZoom(100);
         }
@@ -113,6 +126,8 @@ final class Pages {
     private static void watchWorkers() {
         if (workersReady) return;
         workersReady = true;
+        // Since Android 4.3 this only says that icons of sites are wanted.
+        WebIconDatabase.getInstance().open(App.context.getCacheDir().getPath());
         ServiceWorkerController workers = ServiceWorkerController.getInstance();
         workers.getServiceWorkerWebSettings().setAllowFileAccess(false);
         workers.getServiceWorkerWebSettings().setAllowContentAccess(false);
@@ -191,6 +206,8 @@ final class Pages {
             tab.url = url;
             tab.loading = true;
             tab.names.clear();
+            tab.typed = false;
+            applySettings(view, url);
             if (!Engine.hasStartScripts()) run(view, Core.startScript());
             run(view, Core.hideOn(url));
             browser.changed(tab);
@@ -350,6 +367,11 @@ final class Pages {
             // Before the page has said its name the title is its address.
             if (!tab.url.endsWith(title)) Core.visitTitle(tab.url, title);
             browser.changed(tab);
+        }
+
+        @Override
+        public void onReceivedIcon(WebView view, Bitmap icon) {
+            if (view == tab.web && tab.failure == null) Pictures.keepIcon(tab.url, icon);
         }
 
         @Override

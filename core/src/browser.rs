@@ -12,6 +12,7 @@ const HISTORY_LIMIT: usize = 2000;
 const DAY: i64 = 24 * 60 * 60;
 const TITLE_LIMIT: usize = 300;
 const SUGGESTIONS: usize = 6;
+const CLOSED: usize = 25;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Tab {
@@ -21,6 +22,10 @@ pub struct Tab {
     /// The tab whose link opened this one, or 0.
     pub parent: u64,
     pub desktop: bool,
+    pub pinned: bool,
+    pub muted: bool,
+    /// 0 for none.
+    pub group: u64,
     /// Higher means used later.
     used: u64,
 }
@@ -31,6 +36,81 @@ pub struct Visit {
     pub title: String,
     /// Seconds since 1970.
     pub at: i64,
+}
+
+/// Tabs under a name and a colour.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Group {
+    pub id: u64,
+    pub name: String,
+    pub color: String,
+    pub folded: bool,
+}
+
+/// The tabs of the window or of a workspace, as they are in a file.
+#[derive(Default)]
+struct Window {
+    tabs: Vec<Tab>,
+    groups: Vec<Group>,
+    active: u64,
+}
+
+impl Window {
+    /// Version 0.1.0 wrote only `active` and `tab`, and skips the others.
+    fn read(records: &[Vec<String>]) -> Self {
+        let mut window = Self::default();
+        let number = |text: &str| text.parse::<u64>().unwrap_or(0);
+        for record in records {
+            match record.as_slice() {
+                [kind, id] if kind == "active" => window.active = number(id),
+                [kind, id, parent, desktop, url, title] if kind == "tab" => {
+                    let id = number(id);
+                    if id == 0 || window.tabs.iter().any(|t| t.id == id) || !(url.is_empty() || host_of(url).is_some()) {
+                        continue;
+                    }
+                    window.tabs.push(Tab {
+                        id,
+                        url: url.clone(),
+                        title: title.clone(),
+                        parent: number(parent),
+                        desktop: desktop == "1",
+                        ..Tab::default()
+                    });
+                }
+                [kind, id, pinned, muted, group] if kind == "more" => {
+                    if let Some(tab) = window.tabs.iter_mut().find(|t| t.id == number(id)) {
+                        (tab.pinned, tab.muted, tab.group) = (pinned == "1", muted == "1", number(group));
+                    }
+                }
+                [kind, id, name, color, folded] if kind == "group" && number(id) > 0 => {
+                    window.groups.push(Group { id: number(id), name: name.clone(), color: color.clone(), folded: folded == "1" });
+                }
+                _ => {}
+            }
+        }
+        for tab in &mut window.tabs {
+            if !window.groups.iter().any(|g| g.id == tab.group) {
+                tab.group = 0;
+            }
+        }
+        window
+    }
+
+    fn write(tabs: &[Tab], groups: &[Group], active: u64) -> Vec<Vec<String>> {
+        let mut records = vec![vec!["active".to_string(), active.to_string()]];
+        for t in tabs {
+            // Only websites can be opened again after a restart.
+            let url = if host_of(&t.url).is_some() { t.url.clone() } else { String::new() };
+            records.push(vec!["tab".into(), t.id.to_string(), t.parent.to_string(), flag(t.desktop).into(), url, t.title.clone()]);
+            if t.pinned || t.muted || t.group != 0 {
+                records.push(vec!["more".into(), t.id.to_string(), flag(t.pinned).into(), flag(t.muted).into(), t.group.to_string()]);
+            }
+        }
+        for g in groups {
+            records.push(vec!["group".into(), g.id.to_string(), g.name.clone(), g.color.clone(), flag(g.folded).into()]);
+        }
+        records
+    }
 }
 
 /// Files that no longer match the memory.
@@ -48,6 +128,9 @@ pub struct Browser {
     /// A private browser reads settings and bookmarks, and never writes anything.
     private: bool,
     tabs: Vec<Tab>,
+    groups: Vec<Group>,
+    /// Tabs that were closed, the last one at the end.
+    closed: Vec<(String, String)>,
     active: u64,
     next_id: u64,
     clock: u64,
@@ -84,6 +167,8 @@ impl Browser {
             dir: dir.to_path_buf(),
             private,
             tabs: Vec::new(),
+            groups: Vec::new(),
+            closed: Vec::new(),
             active: 0,
             next_id: 1,
             clock: 0,
@@ -141,29 +226,31 @@ impl Browser {
     }
 
     fn load_session(&mut self) {
-        let mut active = 0;
-        for record in store::load(&self.file("session.txt")) {
-            match record.as_slice() {
-                [kind, id] if kind == "active" => active = id.parse().unwrap_or(0),
-                [kind, id, parent, desktop, url, title] if kind == "tab" => {
-                    let id = id.parse().unwrap_or(0);
-                    if id == 0 || self.tab(id).is_some() || !(url.is_empty() || host_of(url).is_some()) {
-                        continue;
-                    }
-                    self.next_id = self.next_id.max(id + 1);
-                    self.tabs.push(Tab {
-                        id,
-                        url: url.clone(),
-                        title: title.clone(),
-                        parent: parent.parse().unwrap_or(0),
-                        desktop: desktop == "1",
-                        used: 0,
-                    });
-                }
+        let records = store::load(&self.file("session.txt"));
+        self.closed = records.iter().filter_map(|r| match r.as_slice() {
+            [kind, url, title] if kind == "closed" => Some((url.clone(), title.clone())),
+            _ => None,
+        }).collect();
+        self.take_window(Window::read(&records));
+    }
+
+    fn take_window(&mut self, window: Window) {
+        self.next_id = self.next_id.max(window.tabs.iter().map(|t| t.id + 1).max().unwrap_or(1));
+        (self.tabs, self.groups) = (window.tabs, window.groups);
+        let there = self.tab(window.active).is_some();
+        self.active = if there { window.active } else { self.tabs.last().map_or(0, |t| t.id) };
+    }
+
+    fn load_spaces(&self) -> Vec<(String, Vec<Vec<String>>)> {
+        let mut spaces: Vec<(String, Vec<Vec<String>>)> = Vec::new();
+        for record in store::load(&self.file("workspaces.txt")) {
+            match (record.as_slice(), spaces.last_mut()) {
+                ([kind, name], _) if kind == "space" => spaces.push((name.clone(), Vec::new())),
+                (_, Some(space)) => space.1.push(record),
                 _ => {}
             }
         }
-        self.active = if self.tab(active).is_some() { active } else { self.tabs.last().map_or(0, |t| t.id) };
+        spaces
     }
 
     /// The files that changed since the last call, or `None`. In a private browser always `None`.
@@ -174,13 +261,8 @@ impl Browser {
         }
         let mut files = Vec::new();
         if dirty.session {
-            let active = self.active.to_string();
-            let mut records = vec![vec!["active".to_string(), active]];
-            records.extend(self.tabs.iter().map(|t| {
-                // Only websites can be opened again after a restart.
-                let url = if host_of(&t.url).is_some() { t.url.clone() } else { String::new() };
-                vec!["tab".into(), t.id.to_string(), t.parent.to_string(), flag(t.desktop).into(), url, t.title.clone()]
-            }));
+            let mut records = Window::write(&self.tabs, &self.groups, self.active);
+            records.extend(self.closed.iter().map(|(url, title)| vec!["closed".into(), url.clone(), title.clone()]));
             files.push((self.file("session.txt"), store::encode(records.iter().map(|r| r.iter().map(String::as_str)))));
         }
         if dirty.bookmarks {
@@ -239,7 +321,10 @@ impl Browser {
             Some(at) => at + 1 + self.tabs[at + 1..].iter().take_while(|t| t.parent == parent).count(),
             None => self.tabs.len(),
         };
-        self.tabs.insert(at, Tab { id, url: url.into(), parent, ..Tab::default() });
+        // A link from a group opens in the group. Pinned tabs stay in front of all others.
+        let group = self.tab(parent).map_or(0, |t| t.group);
+        let at = at.max(self.tabs.iter().take_while(|t| t.pinned).count());
+        self.tabs.insert(at, Tab { id, url: url.into(), parent, group, ..Tab::default() });
         self.dirty.session = true;
         id
     }
@@ -249,6 +334,12 @@ impl Browser {
         let Some(at) = self.tabs.iter().position(|t| t.id == id) else { return self.active };
         let closed = self.tabs.remove(at);
         self.dirty.session = true;
+        if host_of(&closed.url).is_some() {
+            self.closed.push((closed.url.clone(), closed.title.clone()));
+            let old = self.closed.len().saturating_sub(CLOSED);
+            self.closed.drain(..old);
+        }
+        self.drop_empty_groups();
         if self.active == id {
             let next = match self.tab(closed.parent) {
                 Some(parent) => parent.id,
@@ -285,6 +376,183 @@ impl Browser {
         if let Some(tab) = self.tab_mut(id) {
             tab.desktop = desktop;
             self.dirty.session = true;
+        }
+    }
+
+    /// Pinned tabs are in front of all others.
+    pub fn set_pinned(&mut self, id: u64, pinned: bool) {
+        let Some(at) = self.tabs.iter().position(|t| t.id == id) else { return };
+        let mut tab = self.tabs.remove(at);
+        tab.pinned = pinned;
+        if pinned {
+            tab.group = 0;
+        }
+        let front = self.tabs.iter().take_while(|t| t.pinned).count();
+        self.tabs.insert(front, tab);
+        self.drop_empty_groups();
+        self.dirty.session = true;
+    }
+
+    pub fn set_muted(&mut self, id: u64, muted: bool) {
+        if let Some(tab) = self.tab_mut(id) {
+            tab.muted = muted;
+            self.dirty.session = true;
+        }
+    }
+
+    /// Moves a tab some places on, or back with a negative number. Pinned and other tabs don't mix.
+    pub fn move_tab(&mut self, id: u64, places: i64) {
+        let Some(at) = self.tabs.iter().position(|t| t.id == id) else { return };
+        let pins = self.tabs.iter().filter(|t| t.pinned).count();
+        let (first, last) = if self.tabs[at].pinned { (0, pins - 1) } else { (pins, self.tabs.len() - 1) };
+        let to = (at as i64 + places).clamp(first as i64, last as i64) as usize;
+        let tab = self.tabs.remove(at);
+        self.tabs.insert(to, tab);
+        self.dirty.session = true;
+    }
+
+    pub fn duplicate(&mut self, id: u64) -> u64 {
+        let Some(tab) = self.tab(id).cloned() else { return 0 };
+        let copy = self.new_tab(&tab.url, id);
+        if let Some(new) = self.tab_mut(copy) {
+            // It has its own way back, not the one of a window that a page opened.
+            (new.parent, new.title, new.desktop) = (0, tab.title, tab.desktop);
+        }
+        copy
+    }
+
+    /// The tabs that were closed, the last one first.
+    pub fn closed(&self) -> impl Iterator<Item = &(String, String)> {
+        self.closed.iter().rev()
+    }
+
+    /// Opens one of them again; 0 if there is none.
+    pub fn reopen(&mut self, place: usize) -> u64 {
+        let Some(at) = self.closed.len().checked_sub(place + 1) else { return 0 };
+        let (url, title) = self.closed.remove(at);
+        let id = self.new_tab(&url, 0);
+        self.update_tab(id, &url, &title);
+        id
+    }
+
+    pub fn search_tabs(&self, query: &str) -> Vec<u64> {
+        let words = words_of(query);
+        self.tabs.iter().filter(|t| has_words(&t.url, &t.title, &words)).map(|t| t.id).collect()
+    }
+
+    // Groups
+
+    pub fn groups(&self) -> &[Group] {
+        &self.groups
+    }
+
+    fn drop_empty_groups(&mut self) {
+        let tabs = &self.tabs;
+        self.groups.retain(|g| tabs.iter().any(|t| t.group == g.id));
+    }
+
+    /// Puts a tab into a group; 0 takes it out of its own.
+    pub fn set_group(&mut self, id: u64, group: u64) {
+        let Some(at) = self.tabs.iter().position(|t| t.id == id) else { return };
+        if group != 0 && !self.groups.iter().any(|g| g.id == group) {
+            return;
+        }
+        let mut tab = self.tabs.remove(at);
+        tab.group = group;
+        tab.pinned &= group == 0;
+        // Next to the others of the group.
+        let last = self.tabs.iter().rposition(|t| t.group == group && group != 0).map(|at| at + 1);
+        let pins = self.tabs.iter().filter(|t| t.pinned).count();
+        self.tabs.insert(last.unwrap_or(at.min(self.tabs.len()).max(pins)), tab);
+        self.drop_empty_groups();
+        self.dirty.session = true;
+    }
+
+    /// Makes a group with one tab.
+    pub fn new_group(&mut self, tab: u64, name: &str, color: &str) -> u64 {
+        if self.tab(tab).is_none() {
+            return 0;
+        }
+        let id = self.groups.iter().map(|g| g.id).max().unwrap_or(0) + 1;
+        self.groups.push(Group { id, name: name.trim().into(), color: color.into(), folded: false });
+        self.set_group(tab, id);
+        id
+    }
+
+    pub fn edit_group(&mut self, id: u64, name: &str, color: &str, folded: bool) {
+        if let Some(group) = self.groups.iter_mut().find(|g| g.id == id) {
+            (group.name, group.color, group.folded) = (name.trim().into(), color.into(), folded);
+            self.dirty.session = true;
+        }
+    }
+
+    // Workspaces: the tabs of the window under a name, put away while another one is open
+
+    /// The name of the open one, and each of the others with the number of its tabs.
+    pub fn spaces(&self) -> (String, Vec<(String, usize)>) {
+        let count = |records: &Vec<Vec<String>>| records.iter().filter(|r| r.first().is_some_and(|k| k == "tab")).count();
+        let others = self.load_spaces().iter().map(|(name, records)| (name.clone(), count(records))).collect();
+        (self.get("space").to_string(), others)
+    }
+
+    /// Puts the open tabs away under their name and opens another workspace, which may be new.
+    pub fn open_space(&mut self, name: &str) -> bool {
+        let (name, now) = (name.trim().to_string(), self.get("space").to_string());
+        if self.private || name == now {
+            return false;
+        }
+        let mut spaces = self.load_spaces();
+        let next = spaces.iter().position(|s| s.0 == name).map(|at| spaces.remove(at).1).unwrap_or_default();
+        spaces.retain(|s| s.0 != now);
+        if self.tabs.iter().any(|t| !t.url.is_empty()) {
+            spaces.push((now, Window::write(&self.tabs, &self.groups, self.active)));
+        }
+        if !self.write_spaces(&spaces) {
+            return false;
+        }
+        self.set("space", &name);
+        self.take_window(Window::read(&next));
+        self.dirty.session = true;
+        true
+    }
+
+    fn write_spaces(&self, spaces: &[(String, Vec<Vec<String>>)]) -> bool {
+        let records: Vec<Vec<String>> = spaces
+            .iter()
+            .flat_map(|(name, records)| std::iter::once(vec!["space".to_string(), name.clone()]).chain(records.iter().cloned()))
+            .collect();
+        store::save(&self.file("workspaces.txt"), &store::encode(records.iter().map(|r| r.iter().map(String::as_str)))).is_ok()
+    }
+
+    /// Renames the open one.
+    pub fn name_space(&mut self, name: &str) -> bool {
+        let free = !self.load_spaces().iter().any(|s| s.0 == name.trim());
+        if free {
+            self.set("space", name.trim());
+        }
+        free
+    }
+
+    pub fn delete_space(&mut self, name: &str) -> bool {
+        let mut spaces = self.load_spaces();
+        spaces.retain(|s| s.0 != name);
+        self.write_spaces(&spaces)
+    }
+
+    // What holds for one site only: text size, colours, styles
+
+    pub fn site_value(&self, url: &str, key: &str) -> &str {
+        host_of(url).map_or("", |host| self.get(&format!("@{} {key}", site_of(&host))))
+    }
+
+    pub fn set_site_value(&mut self, url: &str, key: &str, value: &str) {
+        let Some(host) = host_of(url) else { return };
+        let key = format!("@{} {key}", site_of(&host));
+        if value.is_empty() {
+            self.settings.remove(&key);
+            self.dirty.settings = true;
+        } else {
+            self.set(&key, value);
         }
     }
 
@@ -335,6 +603,9 @@ impl Browser {
     /// Forgets the visits since a moment; 0 forgets all of them.
     pub fn clear_history(&mut self, since: i64) {
         self.history.retain(|v| v.at < since);
+        // Their times are not known, so all of them go.
+        self.closed.clear();
+        self.dirty.session = true;
         self.dirty.history = true;
     }
 
@@ -524,8 +795,11 @@ impl Browser {
     }
 
     /// The script for the start of every page.
-    pub fn start_script(&self) -> String {
+    pub fn start_script(&self, saving: bool) -> String {
         let mut script = String::new();
+        if self.get("preload") == "1" && !saving && !self.private {
+            script.push_str(scripts::PRELOAD);
+        }
         if self.get("block") != "0" && self.get("videoads") != "0" {
             script.push_str(&scripts::youtube(self.allowed_sites()));
         }
@@ -1012,14 +1286,16 @@ mod tests {
         let folder = Folder::new("levels");
         let mut b = folder.open();
         assert_eq!(b.privacy_level(), "standard");
-        assert!(b.start_script().contains("gpc:1,off:[],seed:") && !b.start_script().contains("fp:1"));
+        assert!(b.start_script(false).contains("gpc:1,off:[],seed:") && !b.start_script(false).contains("fp:1"));
         b.set_privacy_level("strict");
-        assert!(b.privacy_level() == "strict" && b.protects("https") && b.start_script().contains("fp:1,"));
+        assert!(b.privacy_level() == "strict" && b.protects("https") && b.start_script(false).contains("fp:1,"));
         b.set("p_fp", "0");
         assert_eq!(b.privacy_level(), "custom");
         b.set_privacy_level("standard");
         assert!(b.privacy_level() == "standard" && !b.protects("fp"));
         save(&mut b);
+        b.set("preload", "1");
+        assert!(b.start_script(false).contains("prefetch") && !b.start_script(true).contains("prefetch"));
         let private = Browser::open(&folder.0, true);
         assert!(private.protects("fp") && !private.protects("https"));
     }
@@ -1071,6 +1347,95 @@ mod tests {
         }
         b.set("complete", "0");
         assert_eq!(b.complete("ex"), None);
+    }
+
+    #[test]
+    fn a_session_of_the_first_version_opens() {
+        let folder = Folder::new("old");
+        std::fs::write(folder.0.join("session.txt"), "tidelight 1\nactive\t2\ntab\t1\t0\t0\thttps://a.com/\tA\ntab\t2\t1\t1\thttps://b.com/\tB\\tb\n").unwrap();
+        std::fs::write(folder.0.join("settings.txt"), "tidelight 1\nset\tengine\tbing\nset\ttheme\tdark\nallow\tnews.com\n").unwrap();
+        std::fs::write(folder.0.join("bookmarks.txt"), "tidelight 1\nhttps://a.com/\tA\n").unwrap();
+        std::fs::write(folder.0.join("history.txt"), "tidelight 1\n1700000000\thttps://a.com/\tA\n").unwrap();
+        let mut b = folder.open();
+        assert_eq!(b.tabs().iter().map(|t| (t.id, t.title.as_str(), t.desktop)).collect::<Vec<_>>(), [(1, "A", false), (2, "B\tb", true)]);
+        assert!(b.active() == 2 && b.get("engine") == "bing" && b.site_allowed("https://news.com/") && b.is_bookmarked("https://a.com/"));
+        assert_eq!(b.history("", 9).len(), 1);
+        b.select(1);
+        save(&mut b);
+        assert_eq!(folder.open().tabs().len(), 2);
+    }
+
+    #[test]
+    fn pins_moves_and_closed_tabs() {
+        let folder = Folder::new("pins");
+        let mut b = folder.open();
+        let ids: Vec<u64> = (1..=4).map(|i| b.new_tab(&format!("https://{i}.com/"), 0)).collect();
+        let order = |b: &Browser| b.tabs().iter().map(|t| t.id).collect::<Vec<_>>();
+        b.set_pinned(ids[2], true);
+        assert_eq!(order(&b), [3, 1, 2, 4]);
+        b.move_tab(ids[3], -9);
+        assert_eq!(order(&b), [3, 4, 1, 2], "not in front of a pinned one");
+        b.move_tab(ids[2], 5);
+        b.move_tab(ids[3], 1);
+        assert_eq!(order(&b), [3, 1, 4, 2]);
+        b.set_muted(ids[2], true);
+        b.close_tab(ids[0]);
+        b.close_tab(ids[1]);
+        save(&mut b);
+        let mut b = folder.open();
+        assert!(b.tabs()[0].pinned && b.tabs()[0].muted);
+        assert_eq!(b.closed().map(|c| c.0.as_str()).collect::<Vec<_>>(), ["https://2.com/", "https://1.com/"]);
+        let again = b.reopen(1);
+        assert!(b.tab(again).unwrap().url == "https://1.com/" && b.closed().count() == 1 && b.reopen(7) == 0);
+        let copy = b.duplicate(again);
+        assert!(b.tab(copy).unwrap().url == "https://1.com/" && b.tab(copy).unwrap().parent == 0);
+        for _ in 0..40 {
+            let id = b.new_tab("https://x.com/", 0);
+            b.close_tab(id);
+        }
+        assert_eq!(b.closed().count(), CLOSED);
+        assert_eq!(b.search_tabs("4.com"), [ids[3]]);
+        b.clear_history(0);
+        assert_eq!(b.closed().count(), 0);
+    }
+
+    #[test]
+    fn groups_and_workspaces() {
+        let folder = Folder::new("groups");
+        let mut b = folder.open();
+        let ids: Vec<u64> = (1..=4).map(|i| b.new_tab(&format!("https://{i}.com/"), 0)).collect();
+        let group = b.new_group(ids[0], " Boats ", "teal");
+        b.set_group(ids[3], group);
+        assert_eq!(b.tabs().iter().map(|t| t.id).collect::<Vec<_>>(), [1, 4, 2, 3]);
+        let child = b.new_tab("https://5.com/", ids[3]);
+        assert_eq!(b.tab(child).unwrap().group, group);
+        b.edit_group(group, "Ships", "red", true);
+        b.select(ids[1]);
+        assert!(b.open_space("Work"));
+        assert!(b.tabs().is_empty() && b.groups().is_empty() && !b.open_space("Work"));
+        let work = b.new_tab("https://work.com/", 0);
+        assert!(work > child, "numbers of tabs are never used twice");
+        assert_eq!(b.spaces(), ("Work".into(), vec![(String::new(), 5)]));
+        save(&mut b);
+        let mut b = folder.open();
+        assert!(b.open_space(""));
+        assert_eq!((b.tabs().len(), b.active(), b.groups()[0].name.as_str(), b.groups()[0].folded), (5, 2, "Ships", true));
+        assert_eq!(b.spaces(), (String::new(), vec![("Work".into(), 1)]));
+        assert!(!b.name_space("Work") && b.name_space("Home") && b.delete_space("Work") && b.spaces() == ("Home".into(), vec![]));
+        for id in [ids[0], ids[3], child] {
+            b.set_group(id, 0);
+        }
+        assert!(b.groups().is_empty(), "a group without tabs goes");
+    }
+
+    #[test]
+    fn values_of_a_site() {
+        let folder = Folder::new("sites");
+        let mut b = folder.open();
+        b.set_site_value("https://www.a.com/x", "zoom", "130");
+        assert_eq!((b.site_value("http://a.com/", "zoom"), b.site_value("https://b.com/", "zoom")), ("130", ""));
+        b.set_site_value("https://a.com/", "zoom", "");
+        assert_eq!(b.site_value("http://a.com/", "zoom"), "");
     }
 
     #[test]

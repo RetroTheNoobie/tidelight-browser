@@ -35,18 +35,18 @@ Tidelight for Android stands. Names of features describe them; looks, texts and 
 | 3 Privacy | Third-party cookies blocked | done | Since 0.1.0, WebView's default |
 | 4 Address bar | Completes addresses in place from history and bookmarks | done | Not while the keyboard still forms a word |
 | 4 Address bar | Own search engines with keywords | done | And @bing for the built-in ones |
-| 5 Tabs | Pin, duplicate, mute, reorder, reopen closed tab | to do |  |
-| 5 Tabs | Favicons | to do |  |
-| 5 Tabs | Zoom for each site | to do |  |
-| 5 Tabs | Tab groups | to do |  |
-| 5 Tabs | Tab search | to do |  |
-| 5 Tabs | Workspaces | to do |  |
-| 5 Tabs | Pictures of tabs | to do |  |
-| 5 Tabs | Split view | to do |  |
-| 5 Tabs | Memory saver: sleep after a time, limit of awake tabs, sleep all now | to do |  |
-| 5 Tabs | Typed text keeps a tab awake | to do |  |
-| 5 Tabs | Energy saver | to do |  |
-| 5 Tabs | Page preloading, off by default | to do |  |
+| 5 Tabs | Pin, duplicate, mute, reorder, reopen closed tab | done | Hold a tab in the list |
+| 5 Tabs | Favicons | done | In lists of pages and tabs, kept in the cache |
+| 5 Tabs | Zoom for each site | done | Text size, in "This site" |
+| 5 Tabs | Tab groups | done | Names, six colors, folding |
+| 5 Tabs | Tab search | done |  |
+| 5 Tabs | Workspaces | done | The tabs of the closed ones take no memory |
+| 5 Tabs | Pictures of tabs | done | Or a plain list. Private ones stay in memory |
+| 5 Tabs | Split view | done | Two pages above each other, or side by side when the phone is turned |
+| 5 Tabs | Memory saver: sleep after a time, limit of awake tabs, sleep all now | done | Also when Android needs memory |
+| 5 Tabs | Typed text keeps a tab awake | done | Unless Android runs out of memory |
+| 5 Tabs | Energy saver | done | Follows the phone by default |
+| 5 Tabs | Page preloading, off by default | done | Links of the same site, when touched |
 | 6 Downloads | Multi-part downloads, pause, resume, retry | to do |  |
 | 6 Downloads | Downloads page with search, pause all, clear | to do |  |
 | 6 Downloads | Open when done | to do |  |

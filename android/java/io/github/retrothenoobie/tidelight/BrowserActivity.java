@@ -12,10 +12,12 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
+import android.os.SystemClock;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
@@ -58,7 +60,14 @@ public class BrowserActivity extends Activity {
 
     private LinearLayout window;
     private FrameLayout content;
+    /** The place of the current page; one of the two holders. */
     private FrameLayout pageHolder;
+    private final FrameLayout[] holders = new FrameLayout[2];
+    private LinearLayout sides;
+    private int side;
+    /** The other page of the split view, or null. */
+    private Tab beside;
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private LinearLayout emptyView;
     private LinearLayout failureView;
     private View progressLine;
@@ -88,11 +97,7 @@ public class BrowserActivity extends Activity {
         downloads = new Downloads(this);
         panels = new Panels(this);
         build();
-        for (Core.TabInfo info : Core.tabs()) {
-            Tab known = new Tab(info);
-            known.nap = NAPS.remove(info.id);
-            tabs.put(info.id, known);
-        }
+        for (Core.TabInfo info : Core.tabs()) know(info).nap = NAPS.remove(info.id);
         NAPS.clear();
         boolean opened = state == null && openFrom(getIntent());
         if (!opened) {
@@ -138,12 +143,16 @@ public class BrowserActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (tab != null && tab.web != null) tab.web.onResume();
+        if (beside != null && beside.web != null) beside.web.onResume();
+        tick();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         if (tab != null && tab.web != null) tab.web.onPause();
+        if (beside != null && beside.web != null) beside.web.onPause();
+        handler.removeCallbacks(clock);
         CookieManager.getInstance().flush();
         App.saveNow();
         TimeMachine.noteDay();
@@ -161,7 +170,7 @@ public class BrowserActivity extends Activity {
         leaveFullscreen();
         if (filesWanted != null) filesWanted.onReceiveValue(null);
         filesWanted = null;
-        pageHolder.removeAllViews();
+        for (FrameLayout holder : holders) holder.removeAllViews();
         for (Tab each : tabs.values()) {
             if (isFinishing()) {
                 each.destroy();
@@ -184,8 +193,23 @@ public class BrowserActivity extends Activity {
     private void build() {
         window = ui.column();
         content = new FrameLayout(this);
-        pageHolder = new FrameLayout(this);
-        content.addView(pageHolder, Ui.FILL, Ui.FILL);
+        sides = new LinearLayout(this);
+        for (int i = 0; i < 2; i++) {
+            int which = i;
+            holders[i] = new FrameLayout(this) {
+                @Override
+                public boolean onInterceptTouchEvent(MotionEvent event) {
+                    if (event.getActionMasked() == MotionEvent.ACTION_DOWN && beside != null && which != side) changeSide();
+                    return false;
+                }
+            };
+            sides.addView(holders[i]);
+        }
+        holders[1].setVisibility(View.GONE);
+        pageHolder = holders[0];
+        side = 0;
+        turnSides();
+        content.addView(sides, Ui.FILL, Ui.FILL);
         emptyView = ui.column();
         emptyView.setBackgroundColor(ui.back);
         content.addView(ui.scroll(emptyView), Ui.FILL, Ui.FILL);
@@ -254,7 +278,7 @@ public class BrowserActivity extends Activity {
         FrameLayout tabsPlace = new FrameLayout(this);
         tabsPlace.setId(R.id.tabs);
         tabsPlace.addView(tabsButton, new FrameLayout.LayoutParams(ui.dp(25), ui.dp(25), Gravity.CENTER));
-        tabsPlace.setOnClickListener(v -> open(panels.tabs()));
+        tabsPlace.setOnClickListener(v -> open(panels.tabs.view()));
         tabsPlace.setOnLongClickListener(v -> {
             newTab("", 0);
             return true;
@@ -326,7 +350,7 @@ public class BrowserActivity extends Activity {
         if (empty && start.getVisibility() != View.VISIBLE || empty && emptyView.getChildCount() == 0) panels.fillStart(emptyView);
         start.setVisibility(empty ? View.VISIBLE : View.GONE);
         failureView.setVisibility(tab.failure != null ? View.VISIBLE : View.GONE);
-        pageHolder.setVisibility(empty || tab.failure != null ? View.INVISIBLE : View.VISIBLE);
+        sides.setVisibility(empty || tab.failure != null ? View.INVISIBLE : View.VISIBLE);
         if (tab.failure != null) {
             failureView.removeAllViews();
             TextView title = ui.heading(tab.failure[0], 21);
@@ -388,11 +412,134 @@ public class BrowserActivity extends Activity {
     }
 
     private Tab add(String url, long parent) {
-        long id = Core.newTab(url, parent);
-        for (Core.TabInfo info : Core.tabs()) {
-            if (info.id == id) tabs.put(id, new Tab(info));
+        return know(Core.newTab(url, parent));
+    }
+
+    private Tab know(Core.TabInfo info) {
+        Tab known = new Tab(info);
+        for (Core.TabMore more : Core.tabsMore()) if (more.id == info.id) known.muted = more.muted;
+        tabs.put(info.id, known);
+        return known;
+    }
+
+    /** A tab that the core made. */
+    Tab know(long id) {
+        for (Core.TabInfo info : Core.tabs()) if (info.id == id) return know(info);
+        return null;
+    }
+
+    void reopen(int place) {
+        Tab again = know(Core.reopen(place));
+        if (again != null) select(again.id);
+    }
+
+    /** The core has other tabs now: those of another workspace. */
+    void readTabs() {
+        endSplit();
+        closeFind();
+        leaveFullscreen();
+        pageHolder.removeAllViews();
+        for (Tab each : tabs.values()) each.destroy();
+        tabs.clear();
+        tab = null;
+        for (Core.TabInfo info : Core.tabs()) know(info);
+        if (tabs.isEmpty()) newTab("", 0);
+        else select(Core.activeTab());
+    }
+
+    // Two pages at once. One of them is the current tab, and the bar belongs to it.
+
+    boolean isSplit() {
+        return beside != null;
+    }
+
+    void split(long id) {
+        Tab other = tabs.get(id);
+        if (other == null || other == tab) return;
+        endSplit();
+        beside = other;
+        FrameLayout place = holders[1 - side];
+        place.setVisibility(View.VISIBLE);
+        if (other.web == null) {
+            other.web = Pages.make(this, other);
+            Bundle nap = other.nap;
+            other.nap = null;
+            if (nap == null || other.web.restoreState(nap) == null) Pages.open(other.web, other.url, "");
         }
-        return tabs.get(id);
+        if (other.web.getParent() != null) ((ViewGroup) other.web.getParent()).removeView(other.web);
+        place.addView(other.web, Ui.FILL, Ui.FILL);
+        other.web.onResume();
+        markSide();
+        rest(AWAKE);
+    }
+
+    void endSplit() {
+        if (beside == null) return;
+        holders[1 - side].removeAllViews();
+        holders[1 - side].setVisibility(View.GONE);
+        if (beside.web != null) beside.web.onPause();
+        beside = null;
+        markSide();
+    }
+
+    /** The other page was touched: the bar belongs to it from now on. */
+    private void changeSide() {
+        Tab other = beside;
+        beside = tab;
+        tab = other;
+        side = 1 - side;
+        pageHolder = holders[side];
+        closeFind();
+        Core.select(tab.id);
+        tab.seen = SystemClock.elapsedRealtime();
+        App.saveSoon();
+        markSide();
+        render();
+    }
+
+    private void markSide() {
+        for (int i = 0; i < 2; i++) {
+            android.graphics.drawable.GradientDrawable edge = ui.shape(0, 0);
+            edge.setStroke(ui.dp(2), i == side ? ui.accent : ui.line);
+            holders[i].setForeground(beside == null ? null : edge);
+        }
+    }
+
+    private void turnSides() {
+        boolean wide = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        sides.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        for (FrameLayout holder : holders) {
+            holder.setLayoutParams(wide ? new LinearLayout.LayoutParams(0, Ui.FILL, 1) : new LinearLayout.LayoutParams(Ui.FILL, 0, 1));
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration changed) {
+        super.onConfigurationChanged(changed);
+        turnSides();
+    }
+
+    // Sleeping
+
+    /** Lets tabs sleep that were not in front for the time that the person chose. */
+    private final Runnable clock = this::tick;
+
+    private void tick() {
+        handler.removeCallbacks(clock);
+        int minutes = Energy.saves() ? 5 : Core.number("sleep", 30);
+        long now = SystemClock.elapsedRealtime();
+        boolean more = false;
+        for (Tab each : tabs.values()) {
+            if (each.web == null || each == tab || each == beside || each.typed || minutes == 0) continue;
+            if (now - each.seen >= minutes * 60_000L) each.sleep();
+            else more = true;
+        }
+        if (more) handler.postDelayed(clock, 60_000);
+    }
+
+    /** All but the current one. */
+    void restNow() {
+        for (Tab each : tabs.values()) if (each != tab && each != beside) each.sleep();
     }
 
     void newTab(String url, long parent) {
@@ -410,9 +557,17 @@ public class BrowserActivity extends Activity {
     void select(long id) {
         Tab next = tabs.get(id);
         if (next == null) return;
+        if (next == beside) {
+            changeSide();
+            return;
+        }
         closeFind();
         leaveFullscreen();
-        if (tab != null && tab != next && tab.web != null) tab.web.onPause();
+        if (tab != null && tab != next && tab.web != null) {
+            Pictures.take(tab);
+            tab.seen = SystemClock.elapsedRealtime();
+            tab.web.onPause();
+        }
         pageHolder.removeAllViews();
         tab = next;
         Core.select(id);
@@ -423,6 +578,7 @@ public class BrowserActivity extends Activity {
             tab.web.onResume();
         }
         rest(AWAKE);
+        tick();
         render();
     }
 
@@ -442,13 +598,25 @@ public class BrowserActivity extends Activity {
     /** Puts the tabs that were not used for longest to sleep. */
     private void rest(int keep) {
         List<Long> awake = new ArrayList<>();
-        for (Tab each : tabs.values()) if (each.web != null) awake.add(each.id);
-        for (long id : Core.toSleep(keep, awake)) tabs.get(id).sleep();
+        int most = Energy.saves() ? 1 : keep == AWAKE ? Core.number("awake", AWAKE) : keep;
+        for (Tab each : tabs.values()) {
+            if (each.web == null) continue;
+            // What was typed would be lost, and the other half of the screen would go dark.
+            if (each != tab && (each.typed && keep != 1 || each == beside)) most = Math.max(1, most - 1);
+            else awake.add(each.id);
+        }
+        for (long id : Core.toSleep(most, awake)) tabs.get(id).sleep();
     }
 
     void close(long id) {
+        if (beside != null && (id == beside.id || tab != null && id == tab.id)) {
+            // The one that stays gets the whole window.
+            if (id == tab.id) changeSide();
+            endSplit();
+        }
         Tab closed = tabs.remove(id);
         if (closed == null) return;
+        Pictures.forgetTab(id);
         long next = Core.closeTab(id);
         App.saveSoon();
         if (closed == tab) {
@@ -491,6 +659,7 @@ public class BrowserActivity extends Activity {
             leaveFullscreen();
             pageHolder.removeAllViews();
         }
+        if (died == beside) endSplit();
         died.destroy();
         died.failure = new String[] {"This page stopped", crashed
                 ? "Something in the page made it fail. Your other tabs are fine."
@@ -639,7 +808,7 @@ public class BrowserActivity extends Activity {
     }
 
     void applySettings() {
-        for (Tab each : tabs.values()) if (each.web != null) Pages.applySettings(each.web);
+        for (Tab each : tabs.values()) if (each.web != null) Pages.applySettings(each.web, each.url);
     }
 
     void applyScripts() {

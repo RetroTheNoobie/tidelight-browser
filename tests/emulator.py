@@ -261,16 +261,40 @@ def step(name):
     print('--', name, flush=True)
 
 
-def main(apk):
+def install(apk, *more):
     serve(8765)
     serve(8443, tls=True)
-    api = int(shell('getprop ro.build.version.sdk'))
-    print('Android API', api, shell('dumpsys package com.google.android.webview com.android.webview | grep versionName').strip())
+    print('Android API', api(), shell('dumpsys package com.google.android.webview com.android.webview | grep versionName').strip())
     for scale in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'):
         shell('settings put global %s 0' % scale)
     adb('uninstall', APP, check=False)
-    adb('install', apk)
+    adb('install', *more, apk)
     adb('logcat', '-c')
+
+
+def api():
+    return int(shell('getprop ro.build.version.sdk'))
+
+
+def fresh(apk):
+    install(apk)
+    start()
+    wait('Tap the bar below')
+
+
+def hold(what):
+    x, y = wait(what)[3:]
+    shell('input swipe %d %d %d %d 900' % (x, y, x, y))
+    time.sleep(0.7)
+
+
+def confirm(what):
+    """The buttons of a message: old versions of Android write them large."""
+    tap(what.upper()) if find(what.upper(), screen()) else tap(what)
+
+
+def basics(apk):
+    install(apk)
 
     step('starts with an empty tab')
     start()
@@ -391,7 +415,7 @@ def main(apk):
     tap('Reload')
     tap('Ask camera')
     tap('Allow this time')
-    tap('While using the app' if api >= 29 else 'Allow')
+    tap('While using the app' if api() >= 29 else 'Allow')
     time.sleep(4)
     tap('1 tab open')
     wait('Camera given')
@@ -412,8 +436,8 @@ def main(apk):
     tap('Get the file')
     wait('Download this file?')
     shot('download')
-    tap('DOWNLOAD') if find('DOWNLOAD', screen()) else tap('Download')
-    if api < 29:
+    confirm('Download')
+    if api() < 29:
         tap('ALLOW')
     for _ in range(30):
         saved = shell('cat /sdcard/Download/tides.bin | wc -c').strip()
@@ -449,7 +473,7 @@ def main(apk):
         if not find('Menu', screen()):
             back()
 
-    private = api >= 28
+    private = api() >= 28
     if private:
         step('private tabs leave nothing behind')
         menu('New private tab')
@@ -495,182 +519,10 @@ def main(apk):
     agents = [r[2] for r in requests[before:] if r[1] == '/one']
     assert agents and 'X11' in agents[-1] and 'Mobile' not in agents[-1], agents
 
-    step('turns blocking off for one site')
-    menu('Block ads on this site')
-    wait('High tide at noon')
-    time.sleep(1)
-    tap('Menu')
-    wait('Nothing blocked on this page')
-    tap('Settings')
+
+    visit('/two', 'The light is on')
+    menu('Settings')
     wait('Ad and tracker blocking')
-    shot('settings')
-
-    step('has the public lists, and says which one did not come')
-    tap('Ad and tracker blocking')
-    # They come some seconds after the start, from their own servers.
-    wait('EasyPrivacy')
-    for _ in range(30):
-        shown = ' '.join(t for i in screen() for t in i[:2] if t)
-        if 'Not here yet' not in shown and 'Fetching' not in shown:
-            break
-        time.sleep(2)
-    print('   lists:', re.findall(r'(?:Checked|Could not be fetched)[^.\n]*', shown))
-    assert 'Checked' in shown, shown
-    shot('lists')
-    shell('svc wifi disable; svc data disable')
-    time.sleep(3)
-    scroll_to('Update the lists now')
-    tap('Update the lists now')
-    wait('no connection to its server', 90)
-    wait('The last version stays in use')
-    shot('lists-failed')
-    shell('svc wifi enable; svc data enable')
-    time.sleep(8)
-
-    step('follows own rules, for requests and for parts of a page')
-    scroll_to('My own rules', up=True)
-    tap('My own rules')
-    tap('Rules')
-    for line in ('/tracker/t.png^', '10.0.2.2##.tide-advert', '##.late-advert', 'a.com##+js(x)'):
-        shell("input text '%s'" % line)
-        shell('input keyevent ENTER')
-    shot('rules')
-    tap('Save')
-    wait('these do nothing here')
-    wait('+js(x)')
-    tap('OK')
-    close_panels()
-    # Blocking was turned off for this site above.
-    tap('Menu')
-    tap('Block ads on this site')
-    time.sleep(1)
-    before = len(requests)
-    visit('/ads', 'Calm sea today')
-    time.sleep(7)
-    shot('hidden-ads')
-    absent('Buy a boat')
-    absent('Buy an anchor')
-    assert not any(r[1].startswith('/tracker') for r in requests[before:]), 'the own rule did not block'
-    tap('Menu')
-    wait('1 blocked on this page')
-    tap('Settings')
-
-    step('keeps copies of pages only when it may')
-    scroll_to('Time Machine')
-    tap('Time Machine')
-    wait('Private tabs, typed text')
-    data = '/data/data/' + APP
-    if api < 30 or 'root' in adb('root', check=False):
-        adb('wait-for-device')
-        time.sleep(1)
-        assert 'timemachine' not in shell('ls %s/files' % data), 'it is off and wrote something'
-    tap('Save pages')
-    tap('Only when you ask')
-    tap('Close')
-    close_panels()
-    for path, title, message in (('/sign', 'Please sign in', 'never saved'), ('/tide-table', 'Updated 1 times', 'Saved in'),
-                                 ('/tide-table', 'Updated 2 times', 'Saved in')):
-        visit(path, title)
-        menu('Time Machine')
-        tap('Save this page now')
-        saw = toast_or('Saved sites' if message == 'Saved in' else 'Save this page now')
-        close_panels()
-    visit('/typed', 'Write here')
-    tap('Your note')
-    shell('input text secretnote')
-    time.sleep(1)
-    back()
-    menu('Time Machine')
-    tap('Save this page now')
-    time.sleep(4)
-    close_panels()
-    menu('Time Machine')
-    wait('2 copies')
-    shot('time-machine')
-    if 'timemachine' in shell('ls %s/files' % data):
-        assert not shell('grep -rl secretnote %s/files/timemachine' % data).strip()
-
-    step('shows a copy without internet and without scripts, and what changed')
-    shell('svc wifi disable; svc data disable')
-    tap('10.0.2.2')
-    wait('Tide table')
-    tap_at([i for i in screen() if i[0] and 'Tide table' in i[0]][0])
-    wait('Updated 2 times')
-    shot('copy')
-    tap('Links')
-    wait('The lighthouse')
-    absent('hush')
-    tap('Compare')
-    wait('Compare with')
-    tap_at([i for i in screen() if re.search(r'20\d\d', i[0] or '') and i[0] != 'Compare with'][0])
-    wait('− Updated 1 times')
-    wait('+ Updated 2 times')
-    shot('changes')
-    tap('Appearance')
-    time.sleep(3)
-    shot('divider')
-    shell('svc wifi enable; svc data enable')
-    close_panels()
-    menu('Time Machine')
-    scroll_to('Tabs of another day')
-    scroll_to('Delete all copies')
-    tap('Delete all copies')
-    tap('DELETE') if find('DELETE', screen()) else tap('Delete')
-    time.sleep(2)
-    close_panels()
-
-    step('cleans links, and warns before a site without encryption')
-    close_panels()
-    visit('/links', 'Follow the tide')
-    tap('Follow the tide')
-    wait('The light is on')
-    assert requests[-1][1] != '/two?utm_source=tide&a=1' and any(r[1] == '/two?a=1' for r in requests[-3:]), requests[-3:]
-    menu('Settings')
-    tap('Privacy')
-    shot('privacy')
-    tap('Strict')
-    wait('Strict')
-    close_panels()
-    type_address(SITE + '/probe')
-    wait('No encrypted connection', 60)
-    shot('no-encryption')
-    tap('Open it without encryption')
-    wait_title('Cores 4 gpc true motion undefined')
-    menu('This site')
-    tap('Privacy protections')
-    tap('Close')
-    wait_title('motion function')
-    menu('Settings')
-    tap('Privacy')
-    tap('Standard')
-    tap('Close')
-
-    step('completes addresses, and searches with an own engine')
-    close_panels()
-    tap_at(find('Address: ', screen()))
-    wait('Clear text')
-    shell('input text 10.0')
-    wait(SITE[7:])
-    shot('completed')
-    shell('input keyevent ENTER')
-    time.sleep(4)
-    assert requests[-1][1] in ('/', '/favicon.ico'), requests[-1]
-    menu('Settings')
-    tap('Your own search engines')
-    tap('Add a search engine')
-    for field, text in (('Name', 'Tide finder'), ('Keyword', 'tf'), ('Address with', SITE + '/two?q=%')):
-        tap(field)
-        shell("input text '%s'" % text.replace(' ', '%s'))
-    # Together these two would be a space for this command.
-    shell('input text s')
-    tap('SAVE') if find('SAVE', screen()) else tap('Save')
-    time.sleep(1)
-    shot('engines')
-    close_panels()
-    type_address('tf low water')
-    wait('The light is on')
-    assert any(r[1] == '/two?q=low%20water' for r in requests[-3:]), requests[-3:]
-    menu('Settings')
 
     step('changes the theme and keeps the tabs')
     tap('Theme')
@@ -743,6 +595,355 @@ def main(apk):
     print('   memory:', shell('dumpsys meminfo %s | grep "TOTAL PSS"' % APP).strip())
 
 
+
+
+def protection(apk):
+    fresh(apk)
+    visit('/one', 'High tide at noon')
+
+    step('turns blocking off for one site')
+    menu('Block ads on this site')
+    wait('High tide at noon')
+    time.sleep(1)
+    tap('Menu')
+    wait('Nothing blocked on this page')
+    tap('Settings')
+    wait('Ad and tracker blocking')
+    shot('settings')
+
+    step('has the public lists, and says which one did not come')
+    tap('Ad and tracker blocking')
+    # They come some seconds after the start, from their own servers.
+    wait('EasyPrivacy')
+    for _ in range(30):
+        shown = ' '.join(t for i in screen() for t in i[:2] if t)
+        if 'Not here yet' not in shown and 'Fetching' not in shown:
+            break
+        time.sleep(2)
+    print('   lists:', re.findall(r'(?:Checked|Could not be fetched)[^.\n]*', shown))
+    assert 'Checked' in shown, shown
+    shot('lists')
+    shell('svc wifi disable; svc data disable')
+    time.sleep(3)
+    scroll_to('Update the lists now')
+    tap('Update the lists now')
+    wait('no connection to its server', 90)
+    wait('The last version stays in use')
+    shot('lists-failed')
+    shell('svc wifi enable; svc data enable')
+    time.sleep(8)
+
+    step('follows own rules, for requests and for parts of a page')
+    scroll_to('My own rules', up=True)
+    tap('My own rules')
+    tap('Rules')
+    for line in ('/tracker/t.png^', '10.0.2.2##.tide-advert', '##.late-advert', 'a.com##+js(x)'):
+        shell("input text '%s'" % line)
+        shell('input keyevent ENTER')
+    shot('rules')
+    tap('Save')
+    wait('these do nothing here')
+    wait('+js(x)')
+    tap('OK')
+    close_panels()
+    # Blocking was turned off for this site above.
+    tap('Menu')
+    tap('Block ads on this site')
+    time.sleep(1)
+    before = len(requests)
+    visit('/ads', 'Calm sea today')
+    time.sleep(7)
+    shot('hidden-ads')
+    absent('Buy a boat')
+    absent('Buy an anchor')
+    assert not any(r[1].startswith('/tracker') for r in requests[before:]), 'the own rule did not block'
+    tap('Menu')
+    wait('1 blocked on this page')
+    back()
+
+    step('cleans links, and warns before a site without encryption')
+    close_panels()
+    visit('/links', 'Follow the tide')
+    tap('Follow the tide')
+    wait('The light is on')
+    assert requests[-1][1] != '/two?utm_source=tide&a=1' and any(r[1] == '/two?a=1' for r in requests[-3:]), requests[-3:]
+    menu('Settings')
+    tap('Privacy')
+    shot('privacy')
+    tap('Strict')
+    wait('Strict')
+    close_panels()
+    type_address(SITE + '/probe')
+    wait('No encrypted connection', 60)
+    shot('no-encryption')
+    tap('Open it without encryption')
+    wait_title('Cores 4 gpc true motion undefined')
+    menu('This site')
+    tap('Privacy protections')
+    tap('Close')
+    wait_title('motion function')
+    menu('Settings')
+    tap('Privacy')
+    tap('Standard')
+    tap('Close')
+
+
+
+def keeping(apk):
+    fresh(apk)
+    menu('Settings')
+
+    step('keeps copies of pages only when it may')
+    scroll_to('Time Machine')
+    tap('Time Machine')
+    wait('Private tabs, typed text')
+    data = '/data/data/' + APP
+    if api() < 30 or 'root' in adb('root', check=False):
+        adb('wait-for-device')
+        time.sleep(1)
+        assert 'timemachine' not in shell('ls %s/files' % data), 'it is off and wrote something'
+    tap('Save pages')
+    tap('Only when you ask')
+    tap('Close')
+    close_panels()
+    for path, title, message in (('/sign', 'Please sign in', 'never saved'), ('/tide-table', 'Updated 1 times', 'Saved in'),
+                                 ('/tide-table', 'Updated 2 times', 'Saved in')):
+        visit(path, title)
+        menu('Time Machine')
+        tap('Save this page now')
+        saw = toast_or('Saved sites' if message == 'Saved in' else 'Save this page now')
+        close_panels()
+    visit('/typed', 'Write here')
+    tap('Your note')
+    shell('input text secretnote')
+    time.sleep(1)
+    back()
+    menu('Time Machine')
+    tap('Save this page now')
+    time.sleep(4)
+    close_panels()
+    menu('Time Machine')
+    wait('2 copies')
+    shot('time-machine')
+    if 'timemachine' in shell('ls %s/files' % data):
+        assert not shell('grep -rl secretnote %s/files/timemachine' % data).strip()
+
+    step('shows a copy without internet and without scripts, and what changed')
+    shell('svc wifi disable; svc data disable')
+    tap('10.0.2.2')
+    wait('Tide table')
+    tap_at([i for i in screen() if i[0] and 'Tide table' in i[0]][0])
+    wait('Updated 2 times')
+    shot('copy')
+    tap('Links')
+    wait('The lighthouse')
+    absent('hush')
+    tap('Compare')
+    wait('Compare with')
+    tap_at([i for i in screen() if re.search(r'20\d\d', i[0] or '') and i[0] != 'Compare with'][0])
+    wait('− Updated 1 times')
+    wait('+ Updated 2 times')
+    shot('changes')
+    tap('Appearance')
+    time.sleep(3)
+    shot('divider')
+    shell('svc wifi enable; svc data enable')
+    close_panels()
+    menu('Time Machine')
+    scroll_to('Tabs of another day')
+    scroll_to('Delete all copies')
+    tap('Delete all copies')
+    confirm('Delete')
+    time.sleep(2)
+    close_panels()
+
+
+
+def tabs(apk):
+    fresh(apk)
+
+    step('completes addresses, and searches with an own engine')
+    close_panels()
+    tap_at(find('Address: ', screen()))
+    wait('Clear text')
+    shell('input text 10.0')
+    wait(SITE[7:])
+    shot('completed')
+    shell('input keyevent ENTER')
+    time.sleep(4)
+    assert requests[-1][1] in ('/', '/favicon.ico'), requests[-1]
+    menu('Settings')
+    tap('Your own search engines')
+    tap('Add a search engine')
+    for field, text in (('Name', 'Tide finder'), ('Keyword', 'tf'), ('Address with', SITE + '/two?q=%')):
+        tap(field)
+        shell("input text '%s'" % text.replace(' ', '%s'))
+    # Together these two would be a space for this command.
+    shell('input text s')
+    confirm('Save')
+    time.sleep(1)
+    shot('engines')
+    close_panels()
+    type_address('tf low water')
+    wait('The light is on')
+    assert any(r[1] == '/two?q=low%20water' for r in requests[-3:]), requests[-3:]
+
+
+    step('pins a tab, and puts one into a group')
+    menu('New tab')
+    visit('/one', 'High tide at noon')
+    menu('New tab')
+    visit('/three', 'Opened by another')
+    tap('3 tabs open')
+    hold('Tab: Harbour page')
+    tap('Pin')
+    hold('Tab: Harbour page')
+    wait('Unpin')
+    back()
+    hold('Current tab: Third page')
+    tap('Add to a new group')
+    tap('Name')
+    shell('input text Boats')
+    confirm('Save')
+    wait('Group Boats')
+    shot('tab-pictures')
+    tap('Group Boats')
+    absent('Third page')
+    tap('Search tabs')
+    shell('input text third')
+    wait('Current tab: Third page')
+    absent('Harbour page')
+    close_panels()
+    tap('3 tabs open')
+    tap('More for tabs')
+    tap('Show as a list')
+    shot('tab-list')
+    tap('Group Boats')
+
+    step('opens a closed tab again, and remembers all after a restart')
+    tap('Close Third page')
+    absent('Group Boats')
+    tap('Open again: Third page')
+    wait('Opened by another')
+    time.sleep(2)
+    shell('am force-stop ' + APP)
+    start()
+    tap('3 tabs open')
+    hold('Tab: Harbour page')
+    wait('Unpin')
+    back()
+
+    step('has workspaces')
+    tap('Workspaces')
+    tap('New workspace')
+    tap('Name')
+    shell('input text Work')
+    confirm('Save')
+    wait('Tap the bar below')
+    wait('1 tab open')
+    visit('/links', 'Follow the tide')
+    tap('1 tab open')
+    tap('Workspaces')
+    wait('3 tabs')
+    shot('workspaces')
+    tap('First workspace')
+    wait('3 tabs open')
+    wait('Opened by another')
+
+    step('shows two pages at once')
+    tap('3 tabs open')
+    hold('Tab: Harbour page')
+    tap('Show beside the current tab')
+    wait('High tide at noon')
+    wait('Opened by another')
+    shot('split')
+    tap('High tide at noon')
+    tap('3 tabs open')
+    wait('Current tab: Harbour page')
+    tap('More for tabs')
+    tap('End the split view')
+    wait('High tide at noon')
+    absent('Opened by another')
+
+    step('lets tabs sleep, but none with typed text')
+    menu('Settings')
+    tap('Tabs and energy')
+    tap('Most pages awake at once')
+    tap('1, the lightest')
+    shot('energy')
+    close_panels()
+    visit('/typed', 'Write here')
+    tap('Your note')
+    shell('input text secretnote')
+    time.sleep(1)
+    back()
+    before = sum(r[1] == '/typed' for r in requests)
+    tap('3 tabs open')
+    wait('asleep')
+    tap('Tab: Third page')
+    wait('Opened by another')
+    tap('3 tabs open')
+    tap('Tab: Typing page')
+    wait('secretnote')
+    assert sum(r[1] == '/typed' for r in requests) == before, 'the page with typed text was loaded again'
+    menu('Settings')
+    tap('Tabs and energy')
+    scroll_to('Save energy')
+    tap('Save energy')
+    tap('Always')
+    tap('Close')
+    wait('Saving energy now')
+
+
+def upgrade(apk):
+    """From the version before, with the same key: all that the person has must still be there."""
+    install(os.environ['OLD_APK'])
+    step('uses the version before')
+    start()
+    wait('Tap the bar below')
+    visit('/one', 'High tide at noon')
+    menu('Bookmark')
+    time.sleep(1)
+    menu('New tab')
+    visit('/two', 'The light is on')
+    menu('Settings')
+    tap('Theme')
+    tap('Dark')
+    wait('The light is on')
+    menu('Settings')
+    tap('Search engine')
+    tap('Bing')
+    time.sleep(2)
+    close_panels()
+    shell('input keyevent HOME')
+    time.sleep(2)
+
+    step('updates, and finds tabs, bookmarks, history and settings')
+    adb('install', '-r', apk)
+    assert open('VERSION').read().strip() in shell('dumpsys package %s | grep versionName' % APP)
+    start()
+    wait('The light is on')
+    shot('upgraded')
+    tap('2 tabs open')
+    wait('Current tab: Lighthouse page')
+    wait('Tab: Harbour page')
+    tap('Close')
+    menu('Bookmarks')
+    wait('Harbour page')
+    tap('Close')
+    menu('History')
+    wait('Lighthouse page')
+    wait('Harbour page')
+    tap('Close')
+    menu('Settings')
+    wait('Dark')
+    wait('Bing')
+    shot('upgraded-settings')
+
+
+PARTS = {'basics': basics, 'protection': protection, 'keeping': keeping, 'tabs': tabs, 'upgrade': upgrade}
+
+
 def crashes():
     log = adb('logcat', '-d')
     with open('dist/logcat.txt', 'w') as f:
@@ -761,7 +962,7 @@ def crashes():
 if __name__ == '__main__':
     failure = None
     try:
-        main(sys.argv[1])
+        PARTS[os.environ['PART']](sys.argv[1])
     except Exception as e:  # Any failure still has to leave the log and a picture.
         failure = e
         try:

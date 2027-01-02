@@ -256,7 +256,8 @@ fn run(op: i32, args: &[String]) -> Vec<String> {
             let due = due.into_iter().flat_map(|(s, tag)| [s.id.into(), s.url.into(), tag]);
             return std::iter::once(wait.to_string()).chain(due).collect();
         }
-        48 => return vec![b.start_script()],
+        // 1 when the phone saves energy.
+        48 => return vec![b.start_script(text(0) == "1")],
         49 => return vec![b.rules()],
         // Starts with 1 if they were kept; then the lines that do nothing.
         50 => return b.set_rules(text(0)).map_or(vec!["0".into()], |bad| std::iter::once("1".into()).chain(bad).collect()),
@@ -276,6 +277,35 @@ fn run(op: i32, args: &[String]) -> Vec<String> {
         // What is wrong with it: word, name, address, or nothing.
         92 => return vec![b.set_engine(text(0), text(1), text(2)).into()],
         93 => b.remove_engine(text(0)),
+        // For each tab: id, pinned, muted, group.
+        100 => {
+            let more = |t: &browser::Tab| [t.id.to_string(), flag(t.pinned).into(), flag(t.muted).into(), t.group.to_string()];
+            return b.tabs().iter().flat_map(more).collect();
+        }
+        101 => b.set_pinned(number(0), text(1) == "1"),
+        102 => b.set_muted(number(0), text(1) == "1"),
+        103 => b.move_tab(number(0), text(1).parse().unwrap_or(0)),
+        104 => return vec![b.duplicate(number(0)).to_string()],
+        105 => return b.closed().flat_map(|(url, title)| [url.clone(), title.clone()]).collect(),
+        106 => return vec![b.reopen(number(0) as usize).to_string()],
+        107 => {
+            let group = |g: &browser::Group| [g.id.to_string(), g.name.clone(), g.color.clone(), flag(g.folded).into()];
+            return b.groups().iter().flat_map(group).collect();
+        }
+        108 => b.set_group(number(0), number(1)),
+        109 => return vec![b.new_group(number(0), text(1), text(2)).to_string()],
+        110 => b.edit_group(number(0), text(1), text(2), text(3) == "1"),
+        // The name of the open workspace, then name and number of tabs of each other one.
+        113 => {
+            let (now, others) = b.spaces();
+            return std::iter::once(now).chain(others.into_iter().flat_map(|(name, count)| [name, count.to_string()])).collect();
+        }
+        114 => return yes(b.open_space(text(0))),
+        115 => return yes(b.name_space(text(0))),
+        116 => return yes(b.delete_space(text(0))),
+        117 => return b.search_tabs(text(0)).iter().map(u64::to_string).collect(),
+        118 => return vec![b.site_value(text(0), text(1)).to_string()],
+        119 => b.set_site_value(text(0), text(1), text(2)),
         _ => {}
     }
     none()

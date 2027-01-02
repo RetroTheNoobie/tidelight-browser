@@ -44,6 +44,13 @@ pub const NAMES: &str = "(function(){var n={},c=0,l=document.querySelectorAll('[
 for(var i=0;i<l.length&&c<6000;i++){var e=l[i];if(e.id&&!n['#'+e.id]){n['#'+e.id]=1;c++}\
 for(var j=0;j<e.classList.length;j++){var k='.'+e.classList[j];if(!n[k]){n[k]=1;c++}}}return Object.keys(n).join('\\n')})()";
 
+/// Loads a link of the same site ahead when a finger touches it. Nothing with a question mark, which may do something.
+pub const PRELOAD: &str = "(function(){var d={},n=0;document.addEventListener('touchstart',function(e){\
+var a=e.target.closest&&e.target.closest('a[href]');if(!a||a.origin!==location.origin||a.search||a.target||a.hasAttribute('download')\
+||d[a.href]||n>9||a.pathname===location.pathname||/log-?out|sign-?out|delete/i.test(a.href))return;d[a.href]=1;n++;\
+var l=document.createElement('link');l.rel='prefetch';l.href=a.href;(document.head||document.documentElement).appendChild(l)},\
+{passive:true,capture:true})})();";
+
 /// `sites` are those where the person turned blocking off.
 pub fn youtube<'a>(sites: impl Iterator<Item = &'a String>) -> String {
     format!("({})({});", YOUTUBE.trim_end().trim_end_matches(';'), quote_all(sites))

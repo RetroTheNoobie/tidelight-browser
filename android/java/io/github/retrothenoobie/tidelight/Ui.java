@@ -189,6 +189,20 @@ final class Ui {
         return row;
     }
 
+    /** A row for a page, with the icon of its site if that is known. */
+    LinearLayout site(int icon, String url, CharSequence title, CharSequence note, Runnable action) {
+        LinearLayout row = row(icon, title, note, action);
+        android.graphics.Bitmap own = Pictures.icon(url);
+        if (own != null) {
+            ImageView image = (ImageView) row.getChildAt(0);
+            image.setImageTintList(null);
+            image.setImageBitmap(own);
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            image.setPadding(dp(2), dp(2), dp(2), dp(2));
+        }
+        return row;
+    }
+
     /** Changes the quieter text of a row. */
     static void note(LinearLayout row, CharSequence text) {
         for (int i = 0; i < row.getChildCount(); i++) {

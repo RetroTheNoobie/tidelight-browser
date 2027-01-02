@@ -18,6 +18,11 @@ final class Tab {
     volatile String url;
     String title;
     boolean desktop;
+    boolean muted;
+    /** When it was last in front, in milliseconds since the phone started. */
+    long seen;
+    /** Somebody typed in the page, so it must not sleep. */
+    boolean typed;
     boolean loading;
     int progress;
     /** Takes the scripts for the start of pages away. */
@@ -35,6 +40,12 @@ final class Tab {
         url = info.url;
         title = info.title;
         desktop = info.desktop;
+    }
+
+    String name() {
+        if (!title.isEmpty()) return title;
+        String host = Core.describe(url)[1];
+        return !host.isEmpty() ? host : url.isEmpty() ? Words.t("Empty tab") : url;
     }
 
     boolean isEmpty() {

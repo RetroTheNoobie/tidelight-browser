@@ -210,7 +210,7 @@ final class Core {
     static final String NAMES = one(47);
 
     static String startScript() {
-        return one(48);
+        return one(48, flag(Energy.saves()));
     }
 
     static String rules() {
@@ -288,6 +288,121 @@ final class Core {
 
     static void removeEngine(String word) {
         ask(93, word);
+    }
+
+    // Tabs, more
+
+    static final class TabMore {
+        long id;
+        boolean pinned;
+        boolean muted;
+        long group;
+    }
+
+    /** In their order. */
+    static List<TabMore> tabsMore() {
+        String[] a = ask(100);
+        List<TabMore> tabs = new ArrayList<>();
+        for (int i = 0; i + 3 < a.length; i += 4) {
+            TabMore tab = new TabMore();
+            tab.id = number(a[i]);
+            tab.pinned = "1".equals(a[i + 1]);
+            tab.muted = "1".equals(a[i + 2]);
+            tab.group = number(a[i + 3]);
+            tabs.add(tab);
+        }
+        return tabs;
+    }
+
+    static void setPinned(long id, boolean pinned) {
+        ask(101, "" + id, flag(pinned));
+    }
+
+    static void setMuted(long id, boolean muted) {
+        ask(102, "" + id, flag(muted));
+    }
+
+    static void moveTab(long id, int places) {
+        ask(103, "" + id, "" + places);
+    }
+
+    static long duplicate(long id) {
+        return number(one(104, "" + id));
+    }
+
+    /** Address and title of each, the last one first. */
+    static String[] closedTabs() {
+        return ask(105);
+    }
+
+    static long reopen(int place) {
+        return number(one(106, "" + place));
+    }
+
+    static final class Group {
+        long id;
+        String name;
+        String color;
+        boolean folded;
+    }
+
+    static List<Group> groups() {
+        String[] a = ask(107);
+        List<Group> groups = new ArrayList<>();
+        for (int i = 0; i + 3 < a.length; i += 4) {
+            Group group = new Group();
+            group.id = number(a[i]);
+            group.name = a[i + 1];
+            group.color = a[i + 2];
+            group.folded = "1".equals(a[i + 3]);
+            groups.add(group);
+        }
+        return groups;
+    }
+
+    /** 0 for no group. */
+    static void setGroup(long tab, long group) {
+        ask(108, "" + tab, "" + group);
+    }
+
+    static long newGroup(long tab, String name, String color) {
+        return number(one(109, "" + tab, name, color));
+    }
+
+    static void editGroup(long id, String name, String color, boolean folded) {
+        ask(110, "" + id, name, color, flag(folded));
+    }
+
+    /** The name of the open workspace, then name and number of tabs of each other one. */
+    static String[] spaces() {
+        return ask(113);
+    }
+
+    static boolean openSpace(String name) {
+        return yes(114, name);
+    }
+
+    static boolean nameSpace(String name) {
+        return yes(115, name);
+    }
+
+    static boolean deleteSpace(String name) {
+        return yes(116, name);
+    }
+
+    static List<Long> searchTabs(String query) {
+        List<Long> ids = new ArrayList<>();
+        for (String id : ask(117, query)) ids.add(number(id));
+        return ids;
+    }
+
+    /** What the person chose for one site only, or nothing. */
+    static String siteValue(String url, String key) {
+        return one(118, url, key);
+    }
+
+    static void setSiteValue(String url, String key, String value) {
+        ask(119, url, key, value);
     }
 
     // Time Machine. All but the first two take a moment.
@@ -454,6 +569,14 @@ final class Core {
     static String get(String key, String otherwise) {
         String value = one(23, key);
         return value.isEmpty() ? otherwise : value;
+    }
+
+    static int number(String key, int otherwise) {
+        try {
+            return Integer.parseInt(get(key, ""));
+        } catch (NumberFormatException e) {
+            return otherwise;
+        }
     }
 
     static void set(String key, String value) {
