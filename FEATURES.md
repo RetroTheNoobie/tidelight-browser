@@ -1,0 +1,85 @@
+# Gunwale's features in Tidelight
+
+One row for each feature in [Gunwale's README](https://github.com/Hansolox80/gunwale) (read at version 1.0-b9, commit ec2c290), and where
+Tidelight for Android stands. Names of features describe them; looks, texts and names in the app are Tidelight's own.
+
+| Group | Feature | State | Reason or note |
+|---|---|---|---|
+| 0 Base | Tabs, back and forward, reload, stop, fullscreen, find in page, share, bookmarks, history | done | Since 0.1.0 |
+| 0 Base | Private windows with a profile of their own that is deleted | done | A process of its own, since 0.1.0. Needs Android 9 |
+| 0 Base | Questions for camera, microphone and location | done | Since 0.1.0. Asked every time |
+| 1 Blocking | Ad and tracker blocking by host, switch, per-site exception | done | Since 0.1.0. The built-in list stays as the base |
+| 1 Blocking | Public lists in three sizes (Peter Lowe, EasyList, EasyPrivacy, uBlock filters, EasyList Cookie, Fanboy) | to do |  |
+| 1 Blocking | Cosmetic hiding | to do |  |
+| 1 Blocking | Custom rules | to do |  |
+| 1 Blocking | Weekly updates with ETag for each list | to do |  |
+| 1 Blocking | Which list didn't come, and why; tried again sooner | to do |  |
+| 1 Blocking | Ads inside YouTube videos | to do |  |
+| 1 Blocking | Clean target of ad and tracker redirects on the error page | to do |  |
+| 2 Time Machine | Off until turned on; smart, watched sites, only when asked | to do |  |
+| 2 Time Machine | Copies of each site by date, each part kept once, compressed | to do |  |
+| 2 Time Machine | Offline reading without scripts | to do |  |
+| 2 Time Machine | Text comparison with added and removed lines | to do |  |
+| 2 Time Machine | Images and links of a copy | to do |  |
+| 2 Time Machine | Appearance side by side or under a divider | to do |  |
+| 2 Time Machine | Tabs of another day | to do |  |
+| 2 Time Machine | Size limit, delete all, list of sites never saved | to do |  |
+| 2 Time Machine | Never private tabs, typed text, sign-in and payment pages | to do |  |
+| 3 Privacy | HTTPS-only with a warning page | to do |  |
+| 3 Privacy | Tracking parameters taken out of addresses | to do |  |
+| 3 Privacy | Fingerprint resistance (canvas, audio, hardware, WebGL) | to do |  |
+| 3 Privacy | Switches for WebGL, WebGPU, sensors, beacons, clipboard | to do |  |
+| 3 Privacy | Standard, strict and custom profiles, per-site exceptions | to do |  |
+| 3 Privacy | GPC, DNT, strict referrer | to do |  |
+| 3 Privacy | WebRTC without the public IP address | to do |  |
+| 3 Privacy | Third-party cookies blocked | done | Since 0.1.0, WebView's default |
+| 4 Address bar | Completes addresses in place from history and bookmarks | to do |  |
+| 4 Address bar | Own search engines with keywords | to do |  |
+| 5 Tabs | Pin, duplicate, mute, reorder, reopen closed tab | to do |  |
+| 5 Tabs | Favicons | to do |  |
+| 5 Tabs | Zoom for each site | to do |  |
+| 5 Tabs | Tab groups | to do |  |
+| 5 Tabs | Tab search | to do |  |
+| 5 Tabs | Workspaces | to do |  |
+| 5 Tabs | Pictures of tabs | to do |  |
+| 5 Tabs | Split view | to do |  |
+| 5 Tabs | Memory saver: sleep after a time, limit of awake tabs, sleep all now | to do |  |
+| 5 Tabs | Typed text keeps a tab awake | to do |  |
+| 5 Tabs | Energy saver | to do |  |
+| 5 Tabs | Page preloading, off by default | to do |  |
+| 6 Downloads | Multi-part downloads, pause, resume, retry | to do |  |
+| 6 Downloads | Downloads page with search, pause all, clear | to do |  |
+| 6 Downloads | Open when done | to do |  |
+| 7 Looks | Themes, one for light and one for dark | to do |  |
+| 7 Looks | Theme maker with contrast check, import and export | to do |  |
+| 7 Looks | Accent color, densities | to do |  |
+| 7 Looks | Start page layouts with clock, notes, photo, pattern, or an own site | to do |  |
+| 7 Looks | Dark colors on websites | to do |  |
+| 7 Looks | CSS and JS per site | to do |  |
+| 7 Looks | Toolbar with buttons to choose | to do |  |
+| 8 Extras | Local statistics | to do |  |
+| 8 Extras | Error page with network diagnostics | to do |  |
+| 8 Extras | Profiles | to do |  |
+| 8 Extras | Sites as apps (home-screen shortcuts) | to do |  |
+| 8 Extras | Languages | to do |  |
+| 8 Extras | Export and import of the customization | to do |  |
+| 8 Extras | Bookmark folders, HTML import and export | to do |  |
+| 8 Extras | Print | to do |  |
+| 8 Extras | Shortcuts of a real keyboard, changeable | to do |  |
+| 8 Extras | Update check | to do |  |
+| 8 Extras | Reset settings, delete browsing data by time, factory reset | to do |  |
+| 8 Extras | Welcome page | to do |  |
+| 9 Vault | Encrypted vault for passwords, cards without CVV, addresses, documents | to do |  |
+| 9 Vault | Save, update and fill in on the exact origin | to do |  |
+| 9 Vault | CSV import and export | to do |  |
+| 9 Vault | Unlock with the screen lock of the phone, closes by itself | to do |  |
+| Not here | Frameless title bar, window controls, Aero Snap, window color sync | does not apply | Phones have no windows with title bars |
+| Not here | Tabs moved between windows | does not apply | One window |
+| Not here | Hover cards, address of the link under the pointer, middle click, mouse side buttons | does not apply | They need a mouse. Holding a link shows its address |
+| Not here | Vertical sidebar, bookmarks bar | does not apply | No room for them on a phone; the tab list and the start page do their work |
+| Not here | Extensions of Chrome and Edge | not possible | Android System WebView has no extension system |
+| Not here | Uninstaller | does not apply | Android removes apps, and their data with them |
+| Not here | Import from other browsers on the computer | not possible | Android keeps the data of each app from the others. Bookmarks come in as an HTML file instead |
+| Not here | Updates that install themselves | not possible | Only Android installs apps, after asking |
+| Not here | Isolated world for page scripts | not possible | WebView offers it to no app in a stable way, so scripts of the person run in the page itself |
+| Not here | Installers, channels, command line, icon styles of the ship | does not apply | Of the desktop program |
