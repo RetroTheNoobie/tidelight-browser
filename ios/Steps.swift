@@ -71,7 +71,8 @@ import WebKit
         let visits = Core.history("").count
         b.openPrivate(); await shot("private")
         b.go("https://example.com/"); await loaded()
-        check("private sees no cookies", b.isPrivate && !(await js("return document.cookie")).contains("where"))
+        let seen = await js("return document.cookie")
+        check("private sees no cookies", b.isPrivate && !seen.contains("where"), seen)
         _ = await js("document.cookie='secret=1;max-age=9999'")
         check("private has its cookie", await js("return document.cookie").contains("secret"))
         check("private not in history", Core.history("").count == visits && !Core.tabs().all.contains { $0.id == b.tab?.id })
